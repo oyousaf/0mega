@@ -64,6 +64,11 @@ const ENGINE = {
   automationCheckMs: 10000,
 
   heartbeatMs: 60_000,
+
+  symbolConcurrency: Math.max(
+    1,
+    Number.parseInt(process.env.OMEGA_SYMBOL_CONCURRENCY ?? "3", 10) || 3,
+  ),
 } as const;
 
 /* ---------------------------------------
@@ -106,6 +111,28 @@ UTILS
 ---------------------------------------- */
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Promise.allSettled with at most `limit` tasks in flight, results in order */
+async function settleWithLimit<T, R>(
+  items: T[],
+  limit: number,
+  task: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        results[i] = { status: "fulfilled", value: await task(items[i]) };
+      } catch (reason) {
+        results[i] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 async function interruptibleSleep(ms: number, loopId: number) {
   const step = 1000;
@@ -906,12 +933,13 @@ export async function startPriceLoop() {
           continue;
         }
 
-        // Symbols are independent: process them concurrently so one slow
-        // provider call doesn't delay the rest.
-        const outcomes = await Promise.allSettled(
-          [...runtime.values()].map((symbolRuntime) =>
-            processSymbol(symbolRuntime, loopId),
-          ),
+        // Symbols are independent, but each one holds up to two pooled DB
+        // connections (exit lock + its queries). Process a few at a time so
+        // a 15-symbol universe can't starve the pool.
+        const outcomes = await settleWithLimit(
+          [...runtime.values()],
+          ENGINE.symbolConcurrency,
+          (symbolRuntime) => processSymbol(symbolRuntime, loopId),
         );
 
         for (const outcome of outcomes) {
