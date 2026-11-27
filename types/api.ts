@@ -87,3 +87,44 @@ export type SurfacePayload = {
   }[];
   coverage: { withData: number; universe: number; failed: { symbol: string; error?: string }[] };
 };
+
+export type KronosScore = {
+  resolved: number;
+  hitRate: number | null;
+  zScore: number | null;
+  brier: number | null;
+  maeBps: number | null;
+  naiveMaeBps: number | null;
+  coverage80: number | null;
+};
+
+export type KronosSidecar = {
+  enabled: boolean;
+  lastOkAt: string | null;
+  lastErrorAt: string | null;
+  lastError: string | null;
+  lastLatencyMs: number | null;
+  backingOff: boolean;
+};
+
+export type KronosPayload =
+  | { enabled: false; sidecar: KronosSidecar }
+  | {
+      enabled: true;
+      sidecar: KronosSidecar;
+      config: { horizonBars: number; everyNBars: number; samples: number };
+      pending: number;
+      expired: number;
+      overall: KronosScore;
+      bySymbol: (KronosScore & { symbol: string })[];
+      latest: {
+        symbol: string;
+        model: string;
+        baseTs: string;
+        targetTs: string;
+        probUp: number;
+        expectedReturnBps: number;
+        predVolAnn: number | null;
+        bandBps: [number, number];
+      }[];
+    };

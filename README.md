@@ -108,7 +108,41 @@ engine ─▶ executionHelpers ─▶ router ─▶ GuardedAdapter ─▶ PaperA
 | `OMEGA_DATA_DIR` | Runtime cache and CSV directory (`./data`) |
 
 Run `npm run db:migrate` after pulling: `002_spot_execution.sql` allows
-short equity symbols and records each trade's market and broker.
+short equity symbols and records each trade's market and broker, and
+`003_kronos_shadow.sql` adds the shadow forecast log.
+
+### Kronos (shadow mode)
+
+[Kronos](https://github.com/shiyu-coder/Kronos) is an open-source (MIT)
+forecasting model pre-trained on price candles. Omega runs it **in shadow
+only**: on every 15th completed bar the engine sends its candles to a local
+Python sidecar, stores the forecast in `kronos_forecasts`, and scores it once
+the target bar prints. No signal, risk or execution code reads these rows, so
+the forward test stays frozen.
+
+The dashboard's Kronos tile reports direction hit rate (with a z-score against
+a coin flip), Brier score, error against a no-change forecast, and 80% band
+coverage. Treat anything under ~200 scored forecasts, or |z| < 2, as noise.
+
+Sidecar setup on the VPS (CPU is enough for Kronos-small):
+
+```bash
+cd kronos && ./setup.sh                   # pinned upstream checkout + venv
+.venv/bin/python server.py                # or install kronos-shadow.service
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `KRONOS_URL` | Sidecar address, e.g. `http://127.0.0.1:8765`; unset turns shadow mode off |
+| `KRONOS_TOKEN` | Optional bearer token, matching the sidecar's `KRONOS_TOKEN` |
+| `KRONOS_HORIZON_BARS` / `KRONOS_EVERY_N_BARS` | Forecast horizon (15) and cadence (same as the horizon, so forecasts don't overlap) |
+| `KRONOS_SAMPLES` | Sampled paths per forecast (8); P(up) and the band come from these |
+| `KRONOS_LOOKBACK`, `KRONOS_TIMEOUT_MS` | Context bars (250) and request timeout (180000) |
+
+Sidecar settings: `KRONOS_MODEL` (`NeoQuasar/Kronos-small`), `KRONOS_HOST`,
+`KRONOS_PORT`, `KRONOS_THREADS`, `KRONOS_DEVICE`. One 250-bar, 8-path
+forecast took about 13 s on a 16-thread desktop CPU; budget a minute or more
+on a 2-vCPU VPS.
 
 ---
 

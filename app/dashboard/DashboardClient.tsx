@@ -8,6 +8,7 @@ import Tile from "@/components/bento/Tile";
 import { EquityTile, AllocationTile, SurfaceTile } from "@/components/dashboard/bento/VizTiles";
 import ComplianceTile from "@/components/dashboard/bento/ComplianceTile";
 import { TodayTile, QualityTile, EventTile } from "@/components/dashboard/bento/KpiTiles";
+import KronosTile from "@/components/dashboard/bento/KronosTile";
 import StrategyLeaderboard from "@/components/dashboard/analytics/StrategyLeaderboard";
 import SymbolLeaderboard from "@/components/dashboard/analytics/SymbolLeaderboard";
 import StrategyMiniCards from "@/components/dashboard/analytics/StrategyMiniCards";
@@ -56,27 +57,29 @@ export default function DashboardClient() {
           </Tile>
         </div>
 
-        <Tile index={9} eyebrow="Risk" title="Drawdown" className="lg:col-span-12">
-          <div className="h-52">
+        <Tile index={9} eyebrow="Risk" title="Drawdown" className="lg:col-span-7">
+          <div className="h-full min-h-52">
             <DrawdownChart data={equity.map((e) => ({ date: e.closed_at, drawdown: e.drawdown ?? 0 }))} />
           </div>
         </Tile>
 
-        <Tile index={10} eyebrow="Strategies" title="Leaderboard" className="lg:col-span-7">
+        <KronosTile index={10} className="lg:col-span-5" />
+
+        <Tile index={11} eyebrow="Strategies" title="Leaderboard" className="lg:col-span-7">
           <StrategyMiniCards trades={trades} />
           <StrategyLeaderboard trades={trades} />
         </Tile>
 
         <div className="grid content-start gap-4 lg:col-span-5">
-          <Tile index={11} eyebrow="Symbols" title="Symbol performance">
+          <Tile index={12} eyebrow="Symbols" title="Symbol performance">
             <SymbolLeaderboard trades={trades} />
           </Tile>
-          <Tile index={12} eyebrow="Markets" title="Win rate by market">
+          <Tile index={13} eyebrow="Markets" title="Win rate by market">
             <MarketBreakdown trades={trades} />
           </Tile>
         </div>
 
-        <Tile index={13} eyebrow="Ledger" title="Trade history" className="lg:col-span-12">
+        <Tile index={14} eyebrow="Ledger" title="Trade history" className="lg:col-span-12">
           <TradeHistoryWidget />
         </Tile>
       </main>

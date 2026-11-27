@@ -16,6 +16,7 @@ import {
   type SymbolConfig,
 } from "@/lib/trading/config/symbolConfig";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
+import { kronosShadow } from "@/lib/shadow/kronos";
 
 import type { PoolClient } from "pg";
 
@@ -503,6 +504,9 @@ async function processSymbolInner(
     return;
   }
   runtime.lastCandleMinute = minute;
+
+  // Shadow only: logs a Kronos forecast, never feeds the decision below.
+  kronosShadow(symbol, config.timeframe, candles);
 
   const price = Number(latest.close);
   const spread = estimateSpread(latest, candles, config);

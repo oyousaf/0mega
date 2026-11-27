@@ -1,0 +1,21 @@
+# Copy to /etc/systemd/system/, adjust User and paths, then:
+#   systemctl daemon-reload && systemctl enable --now kronos-shadow
+[Unit]
+Description=Kronos shadow forecaster for Omega
+After=network-online.target
+
+[Service]
+User=omega
+WorkingDirectory=/opt/omega/kronos
+Environment=KRONOS_HOST=127.0.0.1
+Environment=KRONOS_PORT=8765
+Environment=KRONOS_MODEL=NeoQuasar/Kronos-small
+Environment=KRONOS_THREADS=2
+ExecStart=/opt/omega/kronos/.venv/bin/python server.py
+Restart=on-failure
+RestartSec=10
+Nice=10
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target
