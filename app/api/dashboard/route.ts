@@ -29,7 +29,7 @@ export async function GET() {
 
       pool.query(`
         SELECT
-          id,
+          id AS trade_id,
           symbol,
           side,
           qty,
@@ -166,7 +166,12 @@ export async function GET() {
     ]);
 
     const tradeHistory = historyRes.rows;
-    const equityCurve = equityRes.rows;
+    // pg returns numeric as strings; charts filter on typeof number.
+    const equityCurve = equityRes.rows.map((r) => ({
+      closed_at: r.closed_at,
+      equity: Number(r.equity),
+      drawdown: Number(r.drawdown ?? 0),
+    }));
 
     const tradesToday = Number(tradesTodayRes.rows?.[0]?.c ?? 0);
 

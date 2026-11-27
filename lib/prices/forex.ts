@@ -1,4 +1,5 @@
 import type { Candle } from "@/types/trade";
+import { tryAcquireTwelveData } from "@/lib/marketData/twelveData";
 
 type CacheEntry = {
   candles: Candle[];
@@ -55,12 +56,25 @@ export function getForexProvider(symbol: string, timeframe: string) {
 
       const cached = CACHE.get(cacheKey);
 
+      // Reuse this minute's fetch only if it already contains the latest
+      // completed bar; otherwise allow a re-fetch so the engine isn't left
+      // a bar behind when the provider publishes late.
+      const expectedLatest =
+        Math.floor((Date.now() - 2_000) / intervalMs) * intervalMs - intervalMs;
+      const newest = cached?.candles[cached.candles.length - 1]?.timestamp ?? 0;
+
       if (
         cached &&
         cached.lastFetchMinute === currentMinute &&
-        cached.candles.length
+        cached.candles.length &&
+        newest >= expectedLatest
       ) {
         return cached.candles;
+      }
+
+      if (!tryAcquireTwelveData("engine")) {
+        console.warn("[FOREX_PROVIDER_CREDIT_BUDGET]", { symbol: apiSymbol });
+        return cached?.candles ?? [];
       }
 
       try {

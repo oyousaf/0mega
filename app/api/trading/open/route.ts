@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
+import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
+import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getQuote } from "@/lib/marketData/quotes";
+import { convert } from "@/lib/marketData/fx";
 
 /* ---------------------------------------------
    CONFIG (aligned with trading engine)
 --------------------------------------------- */
 
 const ACCOUNT_BALANCE = RISK_CONFIG.initialEquity;
-const PIP_SIZE = 0.0001;
-const PIP_VALUE_PER_LOT = 10;
 
 type OpenTradeRow = {
   trade_id: number;
@@ -24,35 +26,23 @@ type OpenTradeRow = {
 
 /* ---------------------------------------------
    PRICE RESOLVER
+   Direct in-process quotes. Fetching this server's own /api/prices
+   over HTTP returned 401 behind the Basic Auth proxy in production.
 --------------------------------------------- */
 
-async function getMarkPrice(
-  origin: string,
-  symbol: string,
-): Promise<number | null> {
+async function getMarkPrice(symbol: string): Promise<number | null> {
+  const entry = getWhitelistEntry(symbol);
+
+  // The stock quote feeds (Finnhub/Polygon) are US-only: "AZN" or "ASML"
+  // there is the US ADR in USD, not the LSE/Euronext line held here.
+  if (entry && entry.region !== "US") return null;
+
+  const asset = entry ? "stock" : /^[A-Z]{6}$/.test(symbol) ? "forex" : "crypto";
+
   try {
-    const isForex = symbol.length === 6;
-
-    const url = isForex
-      ? `${origin}/api/prices/forex/${symbol}`
-      : `${origin}/api/prices/crypto/${symbol}`;
-
-    const res = await fetch(url, { cache: "no-store" });
-
-    if (!res.ok) return null;
-
-    const json = await res.json();
-
-    const price =
-      Number(json.price) ||
-      Number(json.last) ||
-      Number(json.close) ||
-      Number(json?.data?.price) ||
-      Number(json?.data?.last) ||
-      Number(json?.result?.price);
-
-    return Number.isFinite(price) ? price : null;
+    return (await getQuote(symbol, asset)).price;
   } catch {
+    // Logged once in getQuote; the UI shows "—" for a missing mark.
     return null;
   }
 }
@@ -61,27 +51,33 @@ async function getMarkPrice(
    PNL CALCULATOR
 --------------------------------------------- */
 
-function calculatePnL(
+async function calculatePnL(
+  symbol: string,
   side: "BUY" | "SELL",
   entry: number,
   mark: number,
-  lots: number,
+  qty: number,
 ) {
   const diff = side === "BUY" ? mark - entry : entry - mark;
+  const config = getSymbolConfig(symbol);
 
-  const pips = diff / PIP_SIZE;
+  if (config) return (diff / config.pipSize) * qty * config.pipValuePerLot;
 
-  return pips * lots * PIP_VALUE_PER_LOT;
+  // Spot instruments: price move in the line's currency, shown in GBP.
+  const currency = getWhitelistEntry(symbol)?.exchange.currency ?? "GBP";
+  try {
+    return await convert(diff * qty, currency, "GBP");
+  } catch {
+    return null;
+  }
 }
 
 /* ---------------------------------------------
    OPEN TRADES ROUTE
 --------------------------------------------- */
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const origin = new URL(req.url).origin;
-
     const { rows } = await pool.query<OpenTradeRow>(`
       SELECT
         id AS trade_id,
@@ -103,10 +99,10 @@ export async function GET(req: Request) {
         const entry = Number(t.entry_price);
         const qty = Number(t.qty);
 
-        const mark = await getMarkPrice(origin, t.symbol);
+        const mark = await getMarkPrice(t.symbol);
 
         const unrealised =
-          mark != null ? calculatePnL(t.side, entry, mark, qty) : null;
+          mark != null ? await calculatePnL(t.symbol, t.side, entry, mark, qty) : null;
 
         return {
           trade_id: Number(t.trade_id),

@@ -5,7 +5,7 @@ import { riskGate } from "@/lib/trading/risk/riskGate";
 import { pool } from "@/lib/db";
 import { runExitWatcher } from "./exitWatcher";
 import { executeTradeIntent } from "@/lib/trading/automation/executionHelpers";
-import type { OrderSide } from "@/providers/execution/broker.interface";
+import type { OrderSide } from "@/lib/execution/types";
 import {
   estimateSpread,
   executableEntryPrice,
@@ -34,7 +34,22 @@ const ENGINE = {
 
   riskPerTrade: RISK_CONFIG.riskPerTrade,
 
-  apiFetchEveryNMinutes: 2,
+  // Was 2: with completed-bar filtering that left signals 2–3 minutes late.
+  apiFetchEveryNMinutes: Math.max(
+    1,
+    Number.parseInt(process.env.OMEGA_FETCH_EVERY_MINUTES ?? "1", 10) || 1,
+  ),
+
+  // Wake a few seconds after the minute so the provider has published the
+  // bar that just closed (waking at +50ms usually found the previous one).
+  candleSettleMs: Math.max(
+    0,
+    Number.parseInt(process.env.OMEGA_CANDLE_SETTLE_MS ?? "3000", 10) || 0,
+  ),
+
+  lateBarRetryMs: 5_000,
+
+  lockTimeoutMs: 15_000,
 
   engineLockKey: 999001,
 
@@ -100,7 +115,7 @@ async function interruptibleSleep(ms: number, loopId: number) {
 
 function msUntilNextMinute() {
   const now = Date.now();
-  return 60000 - (now % 60000) + 50;
+  return 60000 - (now % 60000) + ENGINE.candleSettleMs;
 }
 
 function minuteBucket(ts: number) {
@@ -307,7 +322,11 @@ async function releaseEngineLock() {
 AUTOMATION CHECK
 ---------------------------------------- */
 
-async function automationEnabled(): Promise<boolean> {
+/**
+ * true/false from the DB; null when the DB can't be read. A transient DB
+ * error used to read as "disabled" and silently stopped the engine.
+ */
+async function automationEnabled(): Promise<boolean | null> {
   try {
     const { rows } = await pool.query(`
       SELECT enabled
@@ -318,7 +337,7 @@ async function automationEnabled(): Promise<boolean> {
     return Boolean(rows[0]?.enabled);
   } catch (err) {
     console.error("[AUTOMATION_CHECK_FAILED]", err);
-    return false;
+    return null;
   }
 }
 
@@ -351,6 +370,8 @@ async function withEntryLock<T>(fn: () => Promise<T>): Promise<T> {
   const client = await pool.connect();
 
   try {
+    // Bounded wait: a stuck lock holder must not freeze the loop forever.
+    await client.query(`SET lock_timeout = ${ENGINE.lockTimeoutMs}`);
     await client.query(`SELECT pg_advisory_lock($1)`, [ENGINE.entryLockKey]);
     return await fn();
   } finally {
@@ -362,6 +383,7 @@ async function withEntryLock<T>(fn: () => Promise<T>): Promise<T> {
       console.error("[ENTRY_UNLOCK_FAILED]", err);
     }
 
+    await client.query("RESET lock_timeout").catch(() => undefined);
     client.release();
   }
 }
@@ -370,17 +392,30 @@ async function withEntryLock<T>(fn: () => Promise<T>): Promise<T> {
 SYMBOL PROCESSOR
 ---------------------------------------- */
 
-async function processSymbol(runtime: SymbolRuntime, loopId: number) {
+type ProcessOutcome = "done" | "retry_late_bar";
+
+async function processSymbol(
+  runtime: SymbolRuntime,
+  loopId: number,
+): Promise<ProcessOutcome> {
+  const outcome = await processSymbolInner(runtime, loopId);
+  return outcome ?? "done";
+}
+
+async function processSymbolInner(
+  runtime: SymbolRuntime,
+  loopId: number,
+): Promise<ProcessOutcome | void> {
   const { config, provider } = runtime;
   const symbol = config.symbol;
 
   if (!running || currentLoopId() !== loopId) return;
 
-  const openTrade = await hasOpenTrade(symbol);
-
   if (!ENGINE.testMode && isWeekend()) {
     return;
   }
+
+  const openTrade = await hasOpenTrade(symbol);
 
   if (!ENGINE.testMode && !openTrade && !sessionOpen(config)) {
     const nowBucket = Math.floor(Date.now() / 300000);
@@ -457,7 +492,16 @@ async function processSymbol(runtime: SymbolRuntime, loopId: number) {
 
   const minute = minuteBucket(Number(latest.timestamp));
 
-  if (minute === runtime.lastCandleMinute) return;
+  if (minute === runtime.lastCandleMinute) {
+    // Provider hasn't published the bar that just closed yet: retry
+    // shortly instead of waiting for the next fetch bucket.
+    const expected = minuteBucket(Date.now()) - 1;
+    if (minute < expected && Date.now() % 60_000 < 15_000) {
+      runtime.lastFetchBucket = null;
+      return "retry_late_bar";
+    }
+    return;
+  }
   runtime.lastCandleMinute = minute;
 
   const price = Number(latest.close);
@@ -780,8 +824,8 @@ export async function startPriceLoop() {
     return;
   }
 
-  if (!(await automationEnabled())) {
-    console.log("[ENGINE] automation disabled");
+  if ((await automationEnabled()) !== true) {
+    console.log("[ENGINE] automation disabled or unreadable");
     await releaseEngineLock();
     return;
   }
@@ -822,7 +866,8 @@ export async function startPriceLoop() {
         if (nowMs - lastAutomationCheck > ENGINE.automationCheckMs) {
           lastAutomationCheck = nowMs;
 
-          if (!(await automationEnabled())) {
+          const enabled = await automationEnabled();
+          if (enabled === false) {
             console.log("[ENGINE] automation disabled");
             break;
           }
@@ -836,13 +881,28 @@ export async function startPriceLoop() {
           continue;
         }
 
-        for (const symbolRuntime of runtime.values()) {
-          if (!running || currentLoopId() !== loopId) break;
+        // Symbols are independent: process them concurrently so one slow
+        // provider call doesn't delay the rest.
+        const outcomes = await Promise.allSettled(
+          [...runtime.values()].map((symbolRuntime) =>
+            processSymbol(symbolRuntime, loopId),
+          ),
+        );
 
-          await processSymbol(symbolRuntime, loopId);
+        for (const outcome of outcomes) {
+          if (outcome.status === "rejected") {
+            console.error("[SYMBOL_PROCESS_FAILED]", outcome.reason);
+          }
         }
 
-        await interruptibleSleep(msUntilNextMinute(), loopId);
+        const retry = outcomes.some(
+          (o) => o.status === "fulfilled" && o.value === "retry_late_bar",
+        );
+
+        await interruptibleSleep(
+          retry ? ENGINE.lateBarRetryMs : msUntilNextMinute(),
+          loopId,
+        );
       } catch (err) {
         console.error("[ENGINE_LOOP_ERROR]", err);
         await sleep(2000);

@@ -1,7 +1,14 @@
 import { pool } from "@/lib/db";
-import { getBroker } from "@/providers/execution/router";
-import type { OrderSide } from "@/providers/execution/broker.interface";
+import { getExecutionAdapter } from "@/lib/execution/router";
+import type { OrderSide } from "@/lib/execution/types";
 import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
+import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+
+function marketOf(symbol: string): "forex" | "equity" | "crypto" {
+  const entry = getWhitelistEntry(symbol);
+  if (!entry) return "forex";
+  return entry.assetClass === "crypto" ? "crypto" : "equity";
+}
 
 /* -------------------------------------------------
 TYPES
@@ -117,8 +124,9 @@ function calculateRiskAmount(params: {
 }): number {
   const config = getSymbolConfig(params.symbol);
 
+  // Whitelisted spot instruments: risk is price distance × units.
   if (!config) {
-    throw new Error(`UNSUPPORTED_SYMBOL ${params.symbol}`);
+    return cleanZero(Math.abs(params.entry - params.sl) * params.qtyLots);
   }
 
   const stopPips = Math.abs(params.entry - params.sl) / config.pipSize;
@@ -139,14 +147,12 @@ function calculateRealisedPl(params: {
 }): number {
   const config = getSymbolConfig(params.symbol);
 
-  if (!config) {
-    throw new Error(`UNSUPPORTED_SYMBOL ${params.symbol}`);
-  }
-
   const priceMove =
     params.side === "BUY"
       ? params.exit - params.entry
       : params.entry - params.exit;
+
+  if (!config) return cleanZero(priceMove * params.qty);
 
   const pipMove = priceMove / config.pipSize;
 
@@ -167,9 +173,7 @@ export async function executeTradeIntent(intent: {
   entryPrice?: number;
 }): Promise<OpenResult> {
   try {
-    const symbolConfig = getSymbolConfig(intent.symbol);
-
-    if (!symbolConfig) {
+    if (!getSymbolConfig(intent.symbol) && !getWhitelistEntry(intent.symbol)) {
       return {
         success: false,
         error: `UNSUPPORTED_SYMBOL ${intent.symbol}`,
@@ -215,31 +219,39 @@ export async function executeTradeIntent(intent: {
       tp1,
     });
 
-    const broker = getBroker();
+    const adapter = getExecutionAdapter(intent.symbol);
 
-    const brokerResult = await broker.placeOrder(
-      intent.symbol,
+    const brokerResult = await adapter.placeOrder({
+      symbol: intent.symbol,
+      side: intent.side,
       qty,
-      intent.side,
-      entry,
-    );
+      type: "MARKET",
+      referencePrice: entry,
+      clientTag: intent.signalId,
+    });
 
     if (!brokerResult.success) {
       return {
         success: false,
-        error: brokerResult.error ?? "ORDER_FAILED",
+        error: brokerResult.error,
       };
     }
 
+    // A real broker's fill is the truth; the simulator fills at `entry`.
+    const filledQty = brokerResult.qty;
+    const filledEntry = brokerResult.price;
+
     const riskAmount = calculateRiskAmount({
       symbol: intent.symbol,
-      entry,
+      entry: filledEntry,
       sl,
-      qtyLots: qty,
+      qtyLots: filledQty,
     });
 
     const rr =
-      tp1 === null ? null : Math.abs(tp1 - entry) / Math.abs(entry - sl);
+      tp1 === null
+        ? null
+        : Math.abs(tp1 - filledEntry) / Math.abs(filledEntry - sl);
 
     const client = await pool.connect();
 
@@ -259,12 +271,16 @@ export async function executeTradeIntent(intent: {
           rr,
           risk_amount,
           is_closed,
-          realised_pl
+          realised_pl,
+          market,
+          broker
         )
         VALUES (
           $1,$2,$3,$4,$5,$6,$7,$8,$9,
           false,
-          NULL
+          NULL,
+          $10,
+          $11
         )
         RETURNING id
         `,
@@ -272,12 +288,14 @@ export async function executeTradeIntent(intent: {
           intent.signalId,
           intent.symbol,
           intent.side,
-          entry,
-          qty,
+          filledEntry,
+          filledQty,
           sl,
           tp1,
           rr,
           riskAmount,
+          marketOf(intent.symbol),
+          brokerResult.broker,
         ],
       );
 
@@ -299,7 +317,7 @@ export async function executeTradeIntent(intent: {
         )
         VALUES (
           $1,$2,$3,$4,
-          'paper',
+          $7,
           $5,
           'FILLED',
           $6,
@@ -310,10 +328,11 @@ export async function executeTradeIntent(intent: {
         [
           tradeId,
           intent.side,
-          qty,
-          entry,
-          brokerResult.orderId ?? null,
+          filledQty,
+          filledEntry,
+          brokerResult.orderId,
           riskAmount,
+          brokerResult.broker,
         ],
       );
 
@@ -363,7 +382,8 @@ export async function closeTrade(
         side,
         qty,
         entry_price,
-        risk_amount
+        risk_amount,
+        broker
       FROM paper_trades
       WHERE id = $1
         AND is_closed = false
@@ -391,11 +411,38 @@ export async function closeTrade(
 
     const entry = assertFinite(trade.entry_price, "INVALID_ENTRY_PRICE");
 
+    // Route the closing order through the same guarded adapter. For a real
+    // broker this sells the long (never more than is held); its fill price
+    // replaces the modelled exit.
+    const adapter = getExecutionAdapter(symbol);
+    let exitFill = exit;
+    let closeOrderId: string | null = null;
+    const closeBroker = String(trade.broker ?? adapter.id);
+
+    if (!adapter.capabilities.simulated) {
+      const closeResult = await adapter.placeOrder({
+        symbol,
+        side: reverseSide(side),
+        qty,
+        type: "MARKET",
+        referencePrice: exit,
+        clientTag: `close-${id}`,
+      });
+
+      if (!closeResult.success) {
+        await client.query("ROLLBACK");
+        return { success: false, error: closeResult.error };
+      }
+
+      exitFill = closeResult.price;
+      closeOrderId = closeResult.orderId;
+    }
+
     const realisedPl = calculateRealisedPl({
       symbol,
       side,
       entry,
-      exit,
+      exit: exitFill,
       qty,
     });
 
@@ -411,7 +458,7 @@ export async function closeTrade(
       WHERE id = $4
         AND is_closed = false
       `,
-      [realisedPl, exit, reason, id],
+      [realisedPl, exitFill, reason, id],
     );
 
     if (updateResult.rowCount !== 1) {
@@ -432,6 +479,7 @@ export async function closeTrade(
         qty,
         price,
         broker,
+        order_id,
         status,
         risk_amount,
         timestamp
@@ -442,13 +490,14 @@ export async function closeTrade(
         $2,
         $3,
         $4,
-        'paper',
+        $6,
+        $7,
         'FILLED',
         $5,
         NOW()
       )
       `,
-      [id, reverseSide(side), qty, exit, trade.risk_amount],
+      [id, reverseSide(side), qty, exitFill, trade.risk_amount, closeBroker, closeOrderId],
     );
 
     await client.query("COMMIT");

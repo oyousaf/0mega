@@ -1,10 +1,17 @@
 export function register() {
-  if (
-    process.env.NEXT_RUNTIME !== "nodejs" ||
-    process.env.OMEGA_ENGINE_ENABLED?.toLowerCase() !== "true"
-  ) {
-    return;
-  }
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+
+  // Broker metadata and dividend tracking run whenever Trading 212 keys are
+  // present, independent of the trading engine.
+  void import("@/lib/execution/adapters/trading212/instrumentResolver")
+    .then(({ startInstrumentResolver }) => startInstrumentResolver())
+    .catch((error: unknown) => console.error("[T212_RESOLVER_STARTUP_FAILED]", error));
+
+  void import("@/lib/compliance/purification")
+    .then(({ startPurificationTracker }) => startPurificationTracker())
+    .catch((error: unknown) => console.error("[PURIFICATION_STARTUP_FAILED]", error));
+
+  if (process.env.OMEGA_ENGINE_ENABLED?.toLowerCase() !== "true") return;
 
   setTimeout(() => {
     void import("@/lib/engine/priceLoop")

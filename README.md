@@ -46,7 +46,8 @@ The system prioritises:
 - ⚛️ React 19
 - ▲ Next.js 16 (App Router)
 - 🟦 TypeScript
-- 💨 Tailwind CSS
+- 💨 Tailwind CSS 4
+- 🧊 React Three Fiber (3D equity, allocation and momentum surfaces)
 - 🧩 MUI
 - 🎬 Motion
 - 📈 Recharts
@@ -62,6 +63,52 @@ The public dashboard may run on both Vercel and the VPS. In production, set
 `OMEGA_API_ORIGIN` on Vercel to the HTTPS origin of the VPS so both frontends
 use the single VPS API and trading engine. Leave it unset on the VPS so API
 requests stay local.
+
+---
+
+## 🔌 Execution Layer
+
+Market data and order execution are separate. Price loops read quotes and
+candles from `lib/marketData` and `lib/prices`; orders only go through
+`lib/execution`, so a slow or rate-limited broker can't stall the loop.
+
+```
+engine ─▶ executionHelpers ─▶ router ─▶ GuardedAdapter ─▶ PaperAdapter
+                                                      └─▶ Trading212Adapter
+```
+
+- **Router** (`lib/execution/router.ts`): `OMEGA_BROKER=trading212` sends
+  whitelisted instruments to Trading 212; everything else stays on paper.
+- **Guardrails** (`lib/execution/guardrails.ts`) wrap every adapter: whitelist
+  only, 1× spot (no leverage or margin), regular session only, settled cash
+  checked before buys, and sells capped at long holdings minus pending sells.
+- **Trading 212** (`lib/execution/adapters/trading212`): Paper Trading API
+  with HTTP Basic auth, a per-endpoint queue driven by the
+  `x-ratelimit-*` headers, and an instrument resolver that maps whitelist
+  ISINs to exact Trading 212 tickers from `/equity/metadata/instruments`.
+- **Whitelist** (`lib/compliance/halalWhitelist.ts`): AAOIFI-screened US, UK,
+  EU equities, Islamic ETFs and physically backed gold ETCs (SGLN, IGLN).
+  Spot crypto entries stay disabled until a spot crypto adapter exists.
+- **Purification** (`lib/compliance/purification.ts`): dividends are pulled
+  from Trading 212 every 6 hours and appended to
+  `data/purification/dividends.csv` with the amount owed to charity.
+
+### Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `T212_API_KEY`, `T212_API_SECRET` | Trading 212 key pair (scopes: account, metadata, portfolio, orders:read, orders:execute, history:dividends) |
+| `OMEGA_BROKER` | `paper` (default) or `trading212` |
+| `T212_ENV` + `OMEGA_LIVE_TRADING` | Live needs both `live` and `true`; otherwise demo |
+| `OMEGA_PURIFICATION_PCT` | Default purification percentage (5); interest is always 100% |
+| `OMEGA_CASH_BUFFER_PCT` | Headroom kept above order cost on buys (1) |
+| `OMEGA_FOREX_SANDBOX` | `false` applies the whitelist to the simulated EURUSD forward test too |
+| `OMEGA_FETCH_EVERY_MINUTES`, `OMEGA_CANDLE_SETTLE_MS` | Engine fetch cadence (1) and post-minute settle delay (3000) |
+| `TWELVE_DATA_CREDITS_PER_MIN` | Twelve Data plan limit (8); the engine keeps 3 in reserve |
+| `OMEGA_DATA_DIR` | Runtime cache and CSV directory (`./data`) |
+
+Run `npm run db:migrate` after pulling: `002_spot_execution.sql` allows
+short equity symbols and records each trade's market and broker.
 
 ---
 
@@ -95,10 +142,10 @@ Analytics are used for **validation and decision-making**, not optimisation.
 
 ## 🚦 Current Status
 
-- 🧪 Paper trading only
+- 🧪 Paper trading only (simulated, or Trading 212 Paper Trading)
 - 🔄 Forward testing in progress
 - 🔒 Logic frozen during evaluation windows
-- 🚫 No live broker connectivity enabled
+- 🚫 Live broker connectivity gated behind two explicit flags
 - ⏳ Fresh forward-test dataset begins after the VPS PostgreSQL cutover
 
 ---

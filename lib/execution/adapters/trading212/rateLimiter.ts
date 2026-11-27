@@ -1,0 +1,224 @@
+/**
+ * Trading 212 rate-limit queue
+ * -------------------------------------------------
+ * Limits are per account and per endpoint. Each endpoint gets its own
+ * serial queue, seeded with the documented limit and then driven by the
+ * live headers:
+ *
+ *   x-ratelimit-limit / -period / -remaining / -reset / -used
+ *
+ * When `remaining` hits 0 the queue waits until `reset` instead of firing a
+ * request that would 429. A 429 that slips through (another client on the
+ * same account) parks the bucket until reset and the request is retried.
+ */
+
+type BucketSeed = { limit: number; periodSec: number };
+
+/** Documented limits (docs.trading212.com/api), used until headers arrive */
+const SEEDS: Record<string, BucketSeed> = {
+  "GET /equity/account/summary": { limit: 1, periodSec: 5 },
+  "GET /equity/metadata/exchanges": { limit: 1, periodSec: 30 },
+  "GET /equity/metadata/instruments": { limit: 1, periodSec: 50 },
+  "GET /equity/positions": { limit: 1, periodSec: 1 },
+  "POST /equity/orders/market": { limit: 50, periodSec: 60 },
+  "POST /equity/orders/limit": { limit: 1, periodSec: 2 },
+  "GET /equity/orders": { limit: 1, periodSec: 5 },
+  "GET /equity/orders/{id}": { limit: 1, periodSec: 1 },
+  "DELETE /equity/orders/{id}": { limit: 50, periodSec: 60 },
+  "GET /equity/history/dividends": { limit: 20, periodSec: 60 },
+};
+
+const DEFAULT_SEED: BucketSeed = { limit: 1, periodSec: 1 };
+
+type Bucket = {
+  key: string;
+  limit: number;
+  periodSec: number;
+  remaining: number;
+  resetAt: number;
+  tail: Promise<unknown>;
+  queued: number;
+  requests: number;
+  waits: number;
+  waitedMs: number;
+  throttled429: number;
+  last429At: number | null;
+  lastStatus: number | null;
+};
+
+export type BucketSnapshot = {
+  key: string;
+  limit: number;
+  periodSec: number;
+  remaining: number;
+  resetInMs: number;
+  queued: number;
+  requests: number;
+  waits: number;
+  throttled429: number;
+  last429At: number | null;
+};
+
+const buckets = new Map<string, Bucket>();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** "/equity/orders/123" → "GET /equity/orders/{id}" */
+export function bucketKey(method: string, path: string) {
+  const clean = path.split("?")[0].replace(/\/\d+$/, "/{id}");
+  return `${method.toUpperCase()} ${clean}`;
+}
+
+function getBucket(key: string): Bucket {
+  let b = buckets.get(key);
+  if (!b) {
+    const seed = SEEDS[key] ?? DEFAULT_SEED;
+    b = {
+      key,
+      limit: seed.limit,
+      periodSec: seed.periodSec,
+      remaining: seed.limit,
+      resetAt: 0,
+      tail: Promise.resolve(),
+      queued: 0,
+      requests: 0,
+      waits: 0,
+      waitedMs: 0,
+      throttled429: 0,
+      last429At: null,
+      lastStatus: null,
+    };
+    buckets.set(key, b);
+  }
+  return b;
+}
+
+/**
+ * The docs describe x-ratelimit-reset as a Unix timestamp without a unit.
+ * Accept seconds or milliseconds, and treat a small number as a delta.
+ */
+export function parseReset(raw: string | null, now = Date.now()): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (n > 1e12) return n; // epoch ms
+  if (n > 1e9) return n * 1000; // epoch s
+  return now + n * 1000; // seconds until reset
+}
+
+function applyHeaders(b: Bucket, headers: Headers) {
+  const limit = Number(headers.get("x-ratelimit-limit"));
+  const period = Number(headers.get("x-ratelimit-period"));
+  const remaining = Number(headers.get("x-ratelimit-remaining"));
+  const reset = parseReset(headers.get("x-ratelimit-reset"));
+
+  if (Number.isFinite(limit) && limit > 0) b.limit = limit;
+  if (Number.isFinite(period) && period > 0) b.periodSec = period;
+  if (headers.has("x-ratelimit-remaining") && Number.isFinite(remaining)) {
+    b.remaining = Math.max(0, remaining);
+  }
+  if (reset) b.resetAt = reset;
+}
+
+async function waitForCapacity(b: Bucket) {
+  const now = Date.now();
+
+  if (now >= b.resetAt && b.resetAt !== 0) {
+    b.remaining = b.limit;
+  }
+
+  if (b.remaining > 0) return;
+
+  const resetAt = b.resetAt > now ? b.resetAt : now + b.periodSec * 1000;
+  const waitMs = resetAt - now + 25;
+
+  b.waits++;
+  b.waitedMs += waitMs;
+  await sleep(waitMs);
+  b.remaining = b.limit;
+}
+
+export class RateLimitedError extends Error {
+  constructor(public readonly key: string) {
+    super(`T212_RATE_LIMITED ${key}`);
+  }
+}
+
+/**
+ * Run `request` through the endpoint's queue. `request` must return the raw
+ * Response so headers can be read; the body is left for the caller.
+ */
+export function scheduleRequest(
+  key: string,
+  request: () => Promise<Response>,
+  maxRetries = 3,
+): Promise<Response> {
+  const b = getBucket(key);
+  b.queued++;
+
+  const run = async (): Promise<Response> => {
+    try {
+      for (let attempt = 0; ; attempt++) {
+        await waitForCapacity(b);
+
+        // Spend the token before the request so bursts can't overshoot
+        // while the previous response's headers are still in flight.
+        b.remaining = Math.max(0, b.remaining - 1);
+        if (b.resetAt < Date.now()) b.resetAt = Date.now() + b.periodSec * 1000;
+
+        const res = await request();
+        b.requests++;
+        b.lastStatus = res.status;
+        applyHeaders(b, res.headers);
+
+        if (res.status !== 429) return res;
+
+        b.throttled429++;
+        b.last429At = Date.now();
+        b.remaining = 0;
+        if (!headersHadReset(res.headers)) {
+          b.resetAt = Date.now() + b.periodSec * 1000;
+        }
+
+        if (attempt >= maxRetries) throw new RateLimitedError(key);
+      }
+    } finally {
+      b.queued--;
+    }
+  };
+
+  const result = b.tail.then(run, run);
+  b.tail = result.catch(() => undefined);
+  return result;
+}
+
+function headersHadReset(headers: Headers) {
+  return parseReset(headers.get("x-ratelimit-reset")) !== null;
+}
+
+export function rateLimitSnapshot(now = Date.now()): BucketSnapshot[] {
+  return [...buckets.values()].map((b) => ({
+    key: b.key,
+    limit: b.limit,
+    periodSec: b.periodSec,
+    remaining: now >= b.resetAt ? b.limit : b.remaining,
+    resetInMs: Math.max(0, b.resetAt - now),
+    queued: b.queued,
+    requests: b.requests,
+    waits: b.waits,
+    throttled429: b.throttled429,
+    last429At: b.last429At,
+  }));
+}
+
+/** "healthy" | "busy" (queueing/waiting) | "throttled" (429 in last 5 min) */
+export function rateLimitHealth(now = Date.now()) {
+  const snap = rateLimitSnapshot(now);
+  if (snap.some((b) => b.last429At && now - b.last429At < 5 * 60_000)) {
+    return "throttled" as const;
+  }
+  if (snap.some((b) => b.queued > 1 || (b.remaining === 0 && b.resetInMs > 0))) {
+    return "busy" as const;
+  }
+  return "healthy" as const;
+}

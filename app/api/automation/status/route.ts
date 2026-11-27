@@ -2,7 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { getBroker } from "@/providers/execution/router";
+import { primaryAdapter } from "@/lib/execution/router";
 import { startPriceLoop, stopPriceLoop } from "@/lib/engine/priceLoop";
 
 /* -------------------------------------------------
@@ -19,7 +19,7 @@ AUTOMATION STATUS
 
 export async function GET() {
   try {
-    const broker = getBroker();
+    const broker = primaryAdapter();
 
     const [
       balance,
@@ -28,8 +28,8 @@ export async function GET() {
       { rows: executions },
       { rows: automationRows },
     ] = await Promise.all([
-      broker.fetchBalance(),
-      broker.fetchPositions(),
+      broker.getAccount(),
+      broker.getPositions(),
       pool.query(`SELECT COUNT(*)::int FROM paper_trades`),
       pool.query(`SELECT COUNT(*)::int FROM trade_executions`),
       pool.query(`SELECT enabled FROM automation_state WHERE id = 1 LIMIT 1`),
@@ -49,8 +49,8 @@ export async function GET() {
       },
 
       broker: {
-        name: "paper",
-        balance,
+        name: broker.id,
+        balance: { equity: balance.totalValue, cash: balance.cashAvailable },
         openPositions: positions.length,
       },
 
