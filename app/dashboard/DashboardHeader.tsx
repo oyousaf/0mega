@@ -51,7 +51,10 @@ export default function DashboardHeader() {
           aria-modal="true"
           aria-labelledby="settings-title"
         >
-          <h2 id="settings-title" className="mb-4 text-center text-xl font-semibold text-fg">
+          <h2
+            id="settings-title"
+            className="mb-4 text-center text-xl font-semibold text-fg"
+          >
             Settings
           </h2>
           <NotificationsPanel />
@@ -71,12 +74,18 @@ export default function DashboardHeader() {
         <div className="glass mx-auto flex max-w-7xl flex-col gap-3 rounded-3xl px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:gap-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-baseline gap-3">
-              <h1 className="text-xl font-semibold tracking-tight text-gold select-none">𝛀mega</h1>
-              <span className="hidden text-xs whitespace-nowrap text-muted sm:inline xl:hidden">halal spot research</span>
+              <h1 className="text-xl font-semibold tracking-tight text-gold select-none">
+                𝛀mega
+              </h1>
             </div>
 
             <div className="flex gap-2 lg:hidden">
-              <EngineButton enabled={enabled} running={engineRunning} busy={busy} onClick={toggleAutomation} />
+              <EngineButton
+                enabled={enabled}
+                running={engineRunning}
+                busy={busy}
+                onClick={toggleAutomation}
+              />
               <SettingsButton onClick={() => setOpenSettings(true)} />
             </div>
           </div>
@@ -86,12 +95,20 @@ export default function DashboardHeader() {
           </div>
 
           <div className="hidden shrink-0 gap-2 lg:flex">
-            <EngineButton enabled={enabled} running={engineRunning} busy={busy} onClick={toggleAutomation} />
+            <EngineButton
+              enabled={enabled}
+              running={engineRunning}
+              busy={busy}
+              onClick={toggleAutomation}
+            />
             <SettingsButton onClick={() => setOpenSettings(true)} />
           </div>
         </div>
         {toggleError && (
-          <p role="alert" className="mx-auto mt-2 max-w-7xl px-4 text-xs text-down">
+          <p
+            role="alert"
+            className="mx-auto mt-2 max-w-7xl px-4 text-xs text-down"
+          >
             Engine toggle failed: {toggleError}
           </p>
         )}
@@ -120,10 +137,15 @@ function EngineButton({
       aria-pressed={enabled}
       aria-label={enabled ? "Stop trading engine" : "Start trading engine"}
       className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50 ${
-        enabled ? "border-up/40 bg-up/10 text-up" : "border-line bg-white/4 text-muted hover:text-fg"
+        enabled
+          ? "border-up/40 bg-up/10 text-up"
+          : "border-line bg-white/4 text-muted hover:text-fg"
       }`}
     >
-      <FiPower aria-hidden className={running ? "motion-safe:animate-breathe" : ""} />
+      <FiPower
+        aria-hidden
+        className={running ? "motion-safe:animate-breathe" : ""}
+      />
       {enabled ? "Engine on" : "Engine off"}
     </motion.button>
   );

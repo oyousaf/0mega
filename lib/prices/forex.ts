@@ -26,7 +26,9 @@ const CACHE = new Map<string, CacheEntry>();
 function parseUtcTimestamp(value: unknown) {
   const text = String(value ?? "").trim();
   if (!text) return Number.NaN;
-  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : `${text}Z`).getTime();
+  return new Date(
+    /[zZ]|[+-]\d\d:\d\d$/.test(text) ? text : `${text}Z`,
+  ).getTime();
 }
 
 export function getForexProvider(symbol: string, timeframe: string) {
