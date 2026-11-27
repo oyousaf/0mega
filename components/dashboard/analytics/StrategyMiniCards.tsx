@@ -64,12 +64,12 @@ export default function StrategyMiniCards({ trades }: Props) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.05, duration: 0.3 }}
           style={{
-            background: omega.bg,
-            border: omega.cardBorder,
+            background: omega.cardBg,
+            border: "1px solid var(--color-line)",
             borderRadius: "0.6rem",
             padding: "0.75rem",
             textAlign: "center",
-            boxShadow: omega.cardShadow,
+            boxShadow: "none",
           }}
         >
           <div
@@ -88,7 +88,7 @@ export default function StrategyMiniCards({ trades }: Props) {
               fontSize: "1.15rem",
               fontWeight: 700,
               color: omega.text,
-              textShadow: omega.glow,
+              
             }}
           >
             {c.value}

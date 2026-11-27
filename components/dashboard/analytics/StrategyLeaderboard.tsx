@@ -175,9 +175,6 @@ export default function StrategyLeaderboard({ trades }: { trades: Trade[] }) {
       }}
     >
       {" "}
-      <h2 className="text-xl font-semibold text-omega-gold mb-4 text-center">
-        🔥 Strategy Performance{" "}
-      </h2>
       <div className="space-y-3">
         {data.map((row) => {
           const open = expanded === row.strategy;

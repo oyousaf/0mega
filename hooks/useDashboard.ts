@@ -83,6 +83,8 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 let fetching = false;
 
+let lastSignature = "";
+
 /* ---------------------------------------
 FETCH DASHBOARD
 --------------------------------------- */
@@ -101,15 +103,13 @@ async function fetchDashboard() {
 
     const json: DashboardPayload = await res.json();
 
-    const changed =
-      !cache ||
-      json.engine?.openTrades !== cache.engine?.openTrades ||
-      json.engine?.pnlToday !== cache.engine?.pnlToday ||
-      json.tradeHistory?.length !== cache.tradeHistory?.length ||
-      json.automation?.enabled !== cache.automation?.enabled ||
-      json.marketEvents?.[0]?.id !== cache.marketEvents?.[0]?.id;
+    // Compare the whole payload minus the timestamp. The old field checks
+    // compared tradeHistory.length, which is capped at 20 rows, so after 20
+    // trades new closes, equity points and engine state stopped repainting.
+    const signature = JSON.stringify({ ...json, engine: { ...json.engine, lastTick: undefined } });
 
-    if (changed) {
+    if (signature !== lastSignature) {
+      lastSignature = signature;
       cache = json;
       listeners.forEach((l) => l(cache));
     }

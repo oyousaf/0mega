@@ -126,16 +126,14 @@ UI
   return (
     <Card
       sx={{
-        background: "var(--omega-green)",
-        border: "1px solid var(--omega-dark-gold)",
+        background: "transparent",
+        border: "none",
+        boxShadow: "none",
         borderRadius: "1rem",
       }}
     >
       <CardContent sx={{ color: "var(--omega-gold)", p: 2 }}>
         {" "}
-        <h2 className="text-xl font-semibold text-omega-gold text-center mb-1">
-          📜 Trade History{" "}
-        </h2>
         <Typography
           sx={{
             mt: 0.5,

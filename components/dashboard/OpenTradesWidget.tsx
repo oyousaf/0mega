@@ -1,37 +1,32 @@
 "use client";
 
-import { Card, CardContent, Divider, Typography } from "@mui/material";
+import { Card, CardContent, Typography } from "@mui/material";
 import { fmtPrice, fmtQty, fmtPnL } from "@/lib/format";
 import {
   useDashboard,
   type DashboardPayload,
   type OpenTrade,
 } from "@/hooks/useDashboard";
+import { usePolling } from "@/hooks/usePolling";
 
 export default function OpenTradesWidget() {
   const data = useDashboard(15000) as DashboardPayload | null;
 
-  const trades: OpenTrade[] = data?.openTrades ?? [];
-  const balance = Number(data?.account?.balance ?? 0);
+  // /api/trading/open adds mark prices and unrealised P&L; fall back to
+  // the dashboard rows (no marks) until it answers.
+  const { data: live } = usePolling<{ positions: OpenTrade[] }>("/api/trading/open", 15_000);
+  const trades: OpenTrade[] = live?.positions ?? data?.openTrades ?? [];
 
   return (
     <Card
       sx={{
-        background: "var(--omega-green)",
-        border: "1px solid var(--omega-dark-gold)",
+        background: "transparent",
+        border: "none",
+        boxShadow: "none",
         borderRadius: "1rem",
       }}
     >
-      <CardContent className="p-3 sm:p-4 text-omega-gold">
-        <h2 className="text-xl font-semibold text-center mb-1">
-          ⏳ Open Trades
-        </h2>
-
-        <p className="text-center opacity-70 mb-2">
-          Balance: {fmtPnL(balance)}
-        </p>
-
-        <Divider sx={{ borderColor: "var(--omega-dark-gold)", mb: 2 }} />
+      <CardContent className="p-0! text-omega-gold">
 
         {trades.length === 0 && (
           <Typography sx={{ textAlign: "center", opacity: 0.7 }}>
@@ -55,7 +50,7 @@ export default function OpenTradesWidget() {
             return (
               <div
                 key={`${t.trade_id}-${t.opened_at}`}
-                className="rounded-lg border border-omega-dark-gold/40 px-3 py-2 flex flex-col gap-2"
+                className="flex flex-col gap-2 rounded-2xl border border-line bg-black/20 px-3 py-2"
               >
                 <div className="flex justify-between items-center">
                   <div className="font-semibold">{t.symbol}</div>

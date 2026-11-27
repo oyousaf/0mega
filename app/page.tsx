@@ -5,9 +5,9 @@ import DashboardClient from "./dashboard/DashboardClient";
 export default function HomePage() {
   return (
     <Suspense fallback={<Loading />}>
-      <main className="max-w-7xl mx-auto w-full min-h-0 min-w-0">
+      <div className="mx-auto w-full max-w-7xl min-w-0 px-3 sm:px-5">
         <DashboardClient />
-      </main>
+      </div>
     </Suspense>
   );
 }

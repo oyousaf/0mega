@@ -1,4 +1,5 @@
 export const omegaAnalytics = {
+  tooltipBg: "var(--omega-green)",
   bg: "var(--omega-green)",
   row: "rgba(0,0,0,0.18)",
   rowHover: "rgba(212,175,55,0.12)",

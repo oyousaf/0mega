@@ -71,18 +71,13 @@ export default function PerformanceChart({ data }: Props) {
       style={{
         width: "100%",
         height: "100%",
-        background: omega.green,
-        border: "1px solid var(--omega-dark-gold)",
+        background: "transparent",
+        border: "none",
         borderRadius: "0.75rem",
         display: "flex",
         flexDirection: "column",
       }}
     >
-      <div style={{ padding: "0.75rem 1rem 0.25rem", textAlign: "center" }}>
-        <h2 style={{ fontSize: "1rem", fontWeight: 600, color: omega.gold }}>
-          📈 Equity Curve
-        </h2>
-      </div>
 
       <div ref={ref} style={{ flex: 1, padding: "0 1rem 1rem" }}>
         {formatted.length === 0 && (

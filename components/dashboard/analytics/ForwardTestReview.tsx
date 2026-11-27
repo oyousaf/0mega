@@ -7,10 +7,7 @@ export default function ForwardTestReview({ trades }: { trades: Trade[] }) {
   const stats = analyseBehaviour(trades);
 
   return (
-    <div className="rounded-xl border border-omega-dark-gold bg-omega-green p-4 space-y-3">
-      <h3 className="text-xl font-semibold text-omega-gold text-center">
-        📋 Forward-Test Review
-      </h3>
+    <div className="space-y-3">
 
       <div className="grid grid-cols-3 gap-4 text-center text-omega-gold">
         <div>

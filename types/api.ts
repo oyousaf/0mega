@@ -1,0 +1,89 @@
+import type { SessionStatus } from "@/lib/market/sessions";
+
+export type SystemStatus = {
+  now: number;
+  sessions: SessionStatus[];
+  broker: { mode: string; id: string; simulated: boolean; forexSandbox: boolean };
+  rateLimit: {
+    health: "healthy" | "busy" | "throttled";
+    buckets: {
+      key: string;
+      limit: number;
+      periodSec: number;
+      remaining: number;
+      resetInMs: number;
+      queued: number;
+      requests: number;
+      throttled429: number;
+    }[];
+    twelveData: { used: number; limit: number; engineReserve: number };
+  };
+  resolver: {
+    configured: boolean;
+    env: string;
+    fetchedAt: number | null;
+    resolved: number;
+    unresolved: { symbol: string; reason: string }[];
+    lastError: string | null;
+  };
+  engine: { running: boolean };
+};
+
+export type CompliancePayload = {
+  screening: {
+    standard: string;
+    source: string;
+    lastReviewed: string;
+    reviewDue: string;
+    overdue: boolean;
+  };
+  whitelist: {
+    total: number;
+    enabled: number;
+    regions: { region: string; total: number; enabled: number; unresolved: string[] }[];
+    resolverReady: boolean;
+  };
+  guard: {
+    checked: number;
+    passed: number;
+    blocked: number;
+    recent: { at: number; symbol: string; side: string; reason: string; broker: string }[];
+  };
+  purification: {
+    year: number;
+    defaultPct: number;
+    payouts: number;
+    totals: { currency: string; received: number; purify: number }[];
+    recent: {
+      paidOn: string;
+      symbol: string;
+      amount: number;
+      currency: string;
+      purificationPct: number;
+      purificationAmount: number;
+      reference: string;
+    }[];
+    sync: { configured: boolean; lastSyncAt: number | null; lastError: string | null };
+    readError: string | null;
+  };
+};
+
+export type AllocationPayload = {
+  broker: string;
+  simulated: boolean;
+  currency: string;
+  cash: number;
+  regions: { region: string; value: number }[];
+  holdings: { symbol: string; region: string; value: number }[];
+};
+
+export type SurfacePayload = {
+  windows: number[];
+  assets: {
+    symbol: string;
+    region: string;
+    lastDate: string | null;
+    cells: { window: number; momentum: number | null; volatility: number | null }[];
+  }[];
+  coverage: { withData: number; universe: number; failed: { symbol: string; error?: string }[] };
+};

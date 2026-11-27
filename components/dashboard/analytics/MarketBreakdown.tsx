@@ -99,17 +99,14 @@ export default function MarketBreakdown({ trades }: { trades: Trade[] }) {
     >
       <Box
         sx={{
-          background: omega.bg,
-          border: omega.cardBorder,
-          boxShadow: omega.cardShadow,
+          background: "transparent",
+          border: "none",
+          boxShadow: "none",
           borderRadius: "1rem",
-          padding: "1rem",
+          padding: 0,
           width: "100%",
         }}
       >
-        <h2 className="text-xl font-semibold text-omega-gold mb-3 text-center">
-          📊 Market Breakdown
-        </h2>
 
         <div ref={ref} style={{ height: 160 }}>
           {size.width > 0 && size.height > 0 && (
@@ -141,7 +138,7 @@ export default function MarketBreakdown({ trades }: { trades: Trade[] }) {
 
               <Tooltip
                 contentStyle={{
-                  background: omega.bg,
+                  background: omega.tooltipBg,
                   border: `1px solid ${omega.sep}`,
                   borderRadius: "0.5rem",
                   color: omega.text,

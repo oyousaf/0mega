@@ -67,9 +67,6 @@ export default function SymbolLeaderboard({ trades }: { trades: Trade[] }) {
         border: `1px solid ${omega.sep}`,
       }}
     >
-      <h2 className="text-xl font-semibold text-omega-gold mb-4 text-center">
-        📊 Symbol Performance
-      </h2>
 
       <div className="space-y-3">
         {data.map((row, index) => {
