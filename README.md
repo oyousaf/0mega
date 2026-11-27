@@ -66,6 +66,23 @@ requests stay local.
 
 ---
 
+## 📈 What the engine trades
+
+Halal spot equities only, long only, no leverage. Forex and spot-gold CFDs
+were dropped in November 2026: as retail brokers offer them (leveraged,
+overnight swap interest, no hand-to-hand settlement) they fail AAOIFI
+Shari'ah Standard No. 1.
+
+- **Universe:** 15 liquid, whitelisted US large caps
+  (`lib/trading/config/symbolConfig.ts`), narrowed with `OMEGA_SYMBOLS`.
+- **Bars:** 5-minute regular-session bars from Alpaca's free IEX feed, one
+  batched request for the whole universe. Alpaca supplies data only.
+- **Entries:** the break-of-structure retest strategy, long setups only,
+  09:45–15:45 New York (14:45–20:45 UK in winter). Short setups are logged
+  and skipped.
+- **Sizing:** 0.5% of equity at risk per trade, capped by available cash and
+  20% of equity per position. P&L and risk are booked in GBP.
+
 ## 🔌 Execution Layer
 
 Market data and order execution are separate. Price loops read quotes and
@@ -102,7 +119,9 @@ engine ─▶ executionHelpers ─▶ router ─▶ GuardedAdapter ─▶ PaperA
 | `T212_ENV` + `OMEGA_LIVE_TRADING` | Live needs both `live` and `true`; otherwise demo |
 | `OMEGA_PURIFICATION_PCT` | Default purification percentage (5); interest is always 100% |
 | `OMEGA_CASH_BUFFER_PCT` | Headroom kept above order cost on buys (1) |
-| `OMEGA_FOREX_SANDBOX` | `false` applies the whitelist to the simulated EURUSD forward test too |
+| `OMEGA_FOREX_SANDBOX` | `true` lets simulated forex bypass the whitelist (off; the engine no longer trades forex) |
+| `OMEGA_SYMBOLS` | Comma-separated subset of the engine universe (default: all 15 US large caps) |
+| `ALPACA_DATA_KEY`, `ALPACA_DATA_SECRET` | Alpaca market-data keys for US 5-minute bars (falls back to `ALPACA_PAPER_*`); data only, no orders |
 | `OMEGA_FETCH_EVERY_MINUTES`, `OMEGA_CANDLE_SETTLE_MS` | Engine fetch cadence (1) and post-minute settle delay (3000) |
 | `TWELVE_DATA_CREDITS_PER_MIN` | Twelve Data plan limit (8); the engine keeps 3 in reserve |
 | `OMEGA_DATA_DIR` | Runtime cache and CSV directory (`./data`) |

@@ -3,6 +3,7 @@ import { getExecutionAdapter } from "@/lib/execution/router";
 import type { OrderSide } from "@/lib/execution/types";
 import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { convert } from "@/lib/marketData/fx";
 
 function marketOf(symbol: string): "forex" | "equity" | "crypto" {
   const entry = getWhitelistEntry(symbol);
@@ -116,47 +117,41 @@ function validateTradeGeometry(params: {
 SYMBOL-AWARE RISK
 -------------------------------------------------- */
 
-function calculateRiskAmount(params: {
+/** Amounts are booked in GBP, the account currency. */
+async function toGbp(symbol: string, amount: number) {
+  const currency = getWhitelistEntry(symbol)?.exchange.currency ?? "GBP";
+  return currency === "GBP" ? amount : convert(amount, currency, "GBP");
+}
+
+async function calculateRiskAmount(params: {
   symbol: string;
   entry: number;
   sl: number;
   qtyLots: number;
-}): number {
-  const config = getSymbolConfig(params.symbol);
-
-  // Whitelisted spot instruments: risk is price distance × units.
-  if (!config) {
-    return cleanZero(Math.abs(params.entry - params.sl) * params.qtyLots);
-  }
-
-  const stopPips = Math.abs(params.entry - params.sl) / config.pipSize;
-
-  return cleanZero(stopPips * params.qtyLots * config.pipValuePerLot);
+}): Promise<number> {
+  // Spot: risk is stop distance × shares, in the line's currency.
+  return cleanZero(
+    await toGbp(params.symbol, Math.abs(params.entry - params.sl) * params.qtyLots),
+  );
 }
 
 /* -------------------------------------------------
 SYMBOL-AWARE PNL
 -------------------------------------------------- */
 
-function calculateRealisedPl(params: {
+async function calculateRealisedPl(params: {
   symbol: string;
   side: OrderSide;
   entry: number;
   exit: number;
   qty: number;
-}): number {
-  const config = getSymbolConfig(params.symbol);
-
+}): Promise<number> {
   const priceMove =
     params.side === "BUY"
       ? params.exit - params.entry
       : params.entry - params.exit;
 
-  if (!config) return cleanZero(priceMove * params.qty);
-
-  const pipMove = priceMove / config.pipSize;
-
-  return cleanZero(pipMove * params.qty * config.pipValuePerLot);
+  return cleanZero(await toGbp(params.symbol, priceMove * params.qty));
 }
 
 /* -------------------------------------------------
@@ -241,7 +236,7 @@ export async function executeTradeIntent(intent: {
     const filledQty = brokerResult.qty;
     const filledEntry = brokerResult.price;
 
-    const riskAmount = calculateRiskAmount({
+    const riskAmount = await calculateRiskAmount({
       symbol: intent.symbol,
       entry: filledEntry,
       sl,
@@ -438,7 +433,7 @@ export async function closeTrade(
       closeOrderId = closeResult.orderId;
     }
 
-    const realisedPl = calculateRealisedPl({
+    const realisedPl = await calculateRealisedPl({
       symbol,
       side,
       entry,

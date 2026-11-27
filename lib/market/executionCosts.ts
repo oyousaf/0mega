@@ -2,7 +2,8 @@ import type { Candle } from "@/types/trade";
 import type { SymbolConfig } from "@/lib/trading/config/symbolConfig";
 
 export type SpreadEstimate = {
-  pips: number;
+  /** Full bid/ask spread in basis points of the mid price */
+  bps: number;
   source: "quote" | "model";
 };
 
@@ -14,34 +15,35 @@ export function estimateSpread(
   candle: Candle,
   recentCandles: Candle[],
   config: SymbolConfig,
-  at = new Date(),
 ): SpreadEstimate {
+  const mid = Number(candle.close);
+
   if (
     Number.isFinite(candle.bid) &&
     Number.isFinite(candle.ask) &&
-    Number(candle.ask) > Number(candle.bid)
+    Number(candle.ask) > Number(candle.bid) &&
+    mid > 0
   ) {
     return {
-      pips: (Number(candle.ask) - Number(candle.bid)) / config.pipSize,
+      bps: ((Number(candle.ask) - Number(candle.bid)) / mid) * 10_000,
       source: "quote",
     };
   }
 
+  // No quote feed for bars: widen the base spread when the bar is unusually
+  // wide relative to recent bars.
   const ranges = recentCandles
     .slice(-20)
     .map((item) => Number(item.high) - Number(item.low))
     .filter((value) => Number.isFinite(value) && value > 0);
   const typicalRange = ranges.length
     ? ranges.reduce((sum, value) => sum + value, 0) / ranges.length
-    : config.pipSize;
+    : 0;
   const currentRange = Math.max(Number(candle.high) - Number(candle.low), 0);
-  const volatilityMultiplier = clamp(currentRange / typicalRange, 1, 2.5);
-
-  const utcHour = at.getUTCHours();
-  const liquidityMultiplier = utcHour >= 20 || utcHour < 6 ? 1.75 : 1;
+  const volatilityMultiplier = typicalRange > 0 ? clamp(currentRange / typicalRange, 1, 2.5) : 1;
 
   return {
-    pips: config.baseSpreadPips * volatilityMultiplier * liquidityMultiplier,
+    bps: config.baseSpreadBps * volatilityMultiplier,
     source: "model",
   };
 }
@@ -49,10 +51,9 @@ export function estimateSpread(
 export function executableEntryPrice(params: {
   midPrice: number;
   side: "BUY" | "SELL";
-  spreadPips: number;
-  config: SymbolConfig;
+  spreadBps: number;
 }) {
-  const halfSpread = (params.spreadPips * params.config.pipSize) / 2;
+  const halfSpread = (params.midPrice * params.spreadBps) / 20_000;
   return params.side === "BUY"
     ? params.midPrice + halfSpread
     : params.midPrice - halfSpread;

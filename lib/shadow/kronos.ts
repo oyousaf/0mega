@@ -63,6 +63,18 @@ type SidecarState = {
 
 declare global {
   var __OMEGA_KRONOS__: SidecarState | undefined;
+  var __OMEGA_KRONOS_QUEUE__: Promise<unknown> | undefined;
+}
+
+/**
+ * The sidecar runs one inference at a time, and every symbol's forecast
+ * falls on the same bar. Send them one after another so each request's
+ * timeout covers its own inference, not the queue in front of it.
+ */
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = (globalThis.__OMEGA_KRONOS_QUEUE__ ?? Promise.resolve()).then(task, task);
+  globalThis.__OMEGA_KRONOS_QUEUE__ = run.catch(() => undefined);
+  return run;
 }
 
 function state(): SidecarState {
@@ -181,7 +193,7 @@ async function recordForecast(symbol: string, timeframe: string, candles: Candle
   s.inFlight.add(key);
 
   try {
-    const f = await requestForecast(candles, intervalMs);
+    const f = await enqueue(() => requestForecast(candles, intervalMs));
     s.lastOkAt = Date.now();
     s.lastLatencyMs = f.latencyMs;
     s.consecutiveFailures = 0;

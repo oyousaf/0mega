@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
-import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
 import { getQuote } from "@/lib/marketData/quotes";
 import { convert } from "@/lib/marketData/fx";
@@ -59,9 +58,6 @@ async function calculatePnL(
   qty: number,
 ) {
   const diff = side === "BUY" ? mark - entry : entry - mark;
-  const config = getSymbolConfig(symbol);
-
-  if (config) return (diff / config.pipSize) * qty * config.pipValuePerLot;
 
   // Spot instruments: price move in the line's currency, shown in GBP.
   const currency = getWhitelistEntry(symbol)?.exchange.currency ?? "GBP";

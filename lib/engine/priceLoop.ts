@@ -13,9 +13,14 @@ import {
 import {
   ACTIVE_SYMBOLS,
   SYMBOL_CONFIG,
+  bpsOf,
   type SymbolConfig,
 } from "@/lib/trading/config/symbolConfig";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
+import { SESSION_DEFS, getSessionStatus, zonedParts } from "@/lib/market/sessions";
+import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getExecutionAdapter } from "@/lib/execution/router";
+import { fxRate } from "@/lib/marketData/fx";
 import { kronosShadow } from "@/lib/shadow/kronos";
 
 import type { PoolClient } from "pg";
@@ -159,15 +164,18 @@ function calculateEMA(values: number[], period: number) {
 }
 
 function sessionOpen(config: SymbolConfig) {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: config.sessionTimeZone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date()),
-  );
+  return getSessionStatus(config.session).open;
+}
 
-  return hour >= config.sessionStartHour && hour < config.sessionEndHour;
+/** Inside the session and clear of the opening and closing auctions */
+function entryWindowOpen(config: SymbolConfig) {
+  if (!sessionOpen(config)) return false;
+  const def = SESSION_DEFS[config.session];
+  const p = zonedParts(Date.now(), def.timeZone);
+  const minutes = p.hour * 60 + p.minute;
+  const open = def.open[0] * 60 + def.open[1];
+  const close = def.close[0] * 60 + def.close[1];
+  return minutes - open >= config.skipOpenMinutes && close - minutes >= config.skipCloseMinutes;
 }
 
 /* ---------------------------------------
@@ -179,32 +187,46 @@ function isWeekend(): boolean {
   return day === 0 || day === 6;
 }
 
-function rangePips(values: number[], config: SymbolConfig) {
-  return (Math.max(...values) - Math.min(...values)) / config.pipSize;
+function rangeBps(values: number[]) {
+  const last = values[values.length - 1];
+  return bpsOf(Math.max(...values) - Math.min(...values), last);
 }
 
 function newsSpike(values: number[], config: SymbolConfig) {
-  const recent = values.slice(-config.newsLookback);
-
-  return (
-    (Math.max(...recent) - Math.min(...recent)) / config.pipSize >=
-    config.newsSpikePips
-  );
+  return rangeBps(values.slice(-config.newsLookback)) >= config.newsSpikeBps;
 }
 
-function calculateLotSize(
-  entry: number,
-  stop: number,
-  config: SymbolConfig,
-  accountEquity: number,
-) {
-  const riskAmount = accountEquity * ENGINE.riskPerTrade;
-  const stopPips = Math.abs(entry - stop) / config.pipSize;
+/**
+ * Shares to buy: the risk budget over the stop distance, capped by cash
+ * and by the per-position limit. Spot only, so the position can never be
+ * larger than the cash that pays for it.
+ */
+async function calculateShares(params: {
+  symbol: string;
+  entry: number;
+  stop: number;
+  config: SymbolConfig;
+  accountEquity: number;
+}) {
+  const { symbol, entry, stop, config, accountEquity } = params;
+  const stopDist = Math.abs(entry - stop);
+  if (!(stopDist > 0) || !(entry > 0)) return { shares: 0, limitedBy: "invalid" };
 
-  if (!(stopPips > 0)) return 0;
+  const currency = getWhitelistEntry(symbol)?.exchange.currency ?? "USD";
+  const gbpToLine = currency === "GBP" ? 1 : await fxRate("GBP", currency);
 
-  const lots = riskAmount / (stopPips * config.pipValuePerLot);
-  return Number(lots.toFixed(3));
+  const account = await getExecutionAdapter(symbol).getAccount();
+  const accountToLine = account.currency === currency ? 1 : await fxRate(account.currency, currency);
+
+  const byRisk = (accountEquity * ENGINE.riskPerTrade * gbpToLine) / stopDist;
+  const byCash = (account.cashAvailable * accountToLine * 0.98) / entry;
+  const byPosition = (accountEquity * config.maxPositionPct * gbpToLine) / entry;
+
+  const caps = { risk: byRisk, cash: byCash, position: byPosition };
+  const [limitedBy, raw] = Object.entries(caps).sort((a, b) => a[1] - b[1])[0];
+
+  // Two decimals keeps fractional orders within broker precision.
+  return { shares: Math.floor(raw * 100) / 100, limitedBy };
 }
 
 async function accountEquity() {
@@ -221,7 +243,8 @@ async function accountEquity() {
 }
 
 async function activeEventBlackout(symbol: string) {
-  const currencies = [symbol.slice(0, 3), symbol.slice(3, 6)];
+  // Equities react to their home market's macro releases (CPI, FOMC, NFP...).
+  const currencies = [getWhitelistEntry(symbol)?.exchange.currency ?? "USD"];
   const { rows } = await pool.query(
     `
     SELECT title, starts_at, ends_at
@@ -418,17 +441,15 @@ async function processSymbolInner(
 
   const openTrade = await hasOpenTrade(symbol);
 
-  if (!ENGINE.testMode && !openTrade && !sessionOpen(config)) {
+  if (!ENGINE.testMode && !openTrade && !entryWindowOpen(config)) {
     const nowBucket = Math.floor(Date.now() / 300000);
 
     if (runtime.lastSessionClosedLog !== nowBucket) {
       runtime.lastSessionClosedLog = nowBucket;
 
-      console.log("[SKIP] session closed", {
+      console.log("[SKIP] outside entry window", {
         SYMBOL: symbol,
-        SESSION_TIME_ZONE: config.sessionTimeZone,
-        SESSION_START_HOUR: config.sessionStartHour,
-        SESSION_END_HOUR: config.sessionEndHour,
+        SESSION: config.session,
       });
     }
 
@@ -496,8 +517,9 @@ async function processSymbolInner(
   if (minute === runtime.lastCandleMinute) {
     // Provider hasn't published the bar that just closed yet: retry
     // shortly instead of waiting for the next fetch bucket.
-    const expected = minuteBucket(Date.now()) - 1;
-    if (minute < expected && Date.now() % 60_000 < 15_000) {
+    const intervalMs = Number.parseInt(config.timeframe, 10) * 60_000;
+    const expected = minuteBucket(Math.floor(Date.now() / intervalMs) * intervalMs - intervalMs);
+    if (minute < expected && sessionOpen(config) && Date.now() % 60_000 < 15_000) {
       runtime.lastFetchBucket = null;
       return "retry_late_bar";
     }
@@ -510,7 +532,7 @@ async function processSymbolInner(
 
   const price = Number(latest.close);
   const spread = estimateSpread(latest, candles, config);
-  const halfSpreadPrice = (spread.pips * config.pipSize) / 2;
+  const halfSpreadPrice = (price * spread.bps) / 20_000;
   const executionCandle: Candle = {
     ...latest,
     bid: price - halfSpreadPrice,
@@ -521,7 +543,7 @@ async function processSymbolInner(
     SYMBOL: symbol,
     TIMEFRAME: config.timeframe,
     CLOSE: fmt(price),
-    SPREAD_PIPS: fmt(spread.pips, 2),
+    SPREAD_BPS: fmt(spread.bps, 2),
     SPREAD_SOURCE: spread.source,
     OPEN_TRADE: openTrade,
   });
@@ -540,11 +562,11 @@ async function processSymbolInner(
     return;
   }
 
-  if (!ENGINE.testMode && spread.pips > config.maxSpreadPips) {
+  if (!ENGINE.testMode && spread.bps > config.maxSpreadBps) {
     console.log("[SKIP] spread too wide", {
       SYMBOL: symbol,
-      spreadPips: fmt(spread.pips, 2),
-      maxSpreadPips: config.maxSpreadPips,
+      spreadBps: fmt(spread.bps, 2),
+      maxSpreadBps: config.maxSpreadBps,
     });
     return;
   }
@@ -574,16 +596,13 @@ async function processSymbolInner(
   }
 
   if (!ENGINE.testMode) {
-    const activationRange = rangePips(
-      closes.slice(-config.activationWindow),
-      config,
-    );
+    const activationRange = rangeBps(closes.slice(-config.activationWindow));
 
-    if (activationRange < config.minActivationRangePips) {
+    if (activationRange < config.minActivationRangeBps) {
       console.log("[SKIP] activation range not active", {
         SYMBOL: symbol,
-        activationRangePips: fmt(activationRange, 2),
-        requiredPips: config.minActivationRangePips,
+        activationRangeBps: fmt(activationRange, 2),
+        requiredBps: config.minActivationRangeBps,
       });
       return;
     }
@@ -664,7 +683,7 @@ async function processSymbolInner(
   });
 
   if (ENGINE.testMode && !signal) {
-    const dist = config.pipSize * 5;
+    const dist = price * 0.002;
 
     signal = {
       symbol,
@@ -686,17 +705,17 @@ async function processSymbolInner(
     return;
   }
 
+  if (signal.direction !== "BUY") {
+    console.log("[SKIP] short setup ignored (spot long only)", {
+      SYMBOL: symbol,
+      SIGNAL_REASON: signal.reason,
+    });
+    return;
+  }
+
   if (!ENGINE.testMode && emaNow !== null) {
     if (signal.direction === "BUY" && (price < emaNow || emaSlope <= 0)) {
       console.log("[SKIP] buy trend filter", {
-        SYMBOL: symbol,
-        SIGNAL_REASON: signal.reason,
-      });
-      return;
-    }
-
-    if (signal.direction === "SELL" && (price > emaNow || emaSlope >= 0)) {
-      console.log("[SKIP] sell trend filter", {
         SYMBOL: symbol,
         SIGNAL_REASON: signal.reason,
       });
@@ -707,8 +726,7 @@ async function processSymbolInner(
   const entry = executableEntryPrice({
     midPrice: price,
     side: signal.direction,
-    spreadPips: spread.pips,
-    config,
+    spreadBps: spread.bps,
   });
   const sl = Number(signal.sl);
 
@@ -749,11 +767,13 @@ async function processSymbolInner(
   }
 
   const equity = await accountEquity();
-  const lotSize = calculateLotSize(entry, sl, config, equity);
+  const sizing = await calculateShares({ symbol, entry, stop: sl, config, accountEquity: equity });
+  const lotSize = sizing.shares;
 
   if (!(lotSize > 0)) {
-    console.log("[SKIP] lot size invalid", {
+    console.log("[SKIP] position size zero", {
       SYMBOL: symbol,
+      LIMITED_BY: sizing.limitedBy,
     });
     return;
   }
@@ -788,7 +808,7 @@ async function processSymbolInner(
     });
 
     if (res.success) {
-      const riskPips = Math.abs(entry - sl) / config.pipSize;
+      const riskBps = bpsOf(Math.abs(entry - sl), entry);
 
       console.log("[TRADE_OPENED]", {
         TRADE_ID: res.tradeId,
@@ -798,8 +818,9 @@ async function processSymbolInner(
         ENTRY_PRICE: fmt(entry),
         SL: fmt(sl),
         TP1: fmt(tp1),
-        LOT_SIZE: lotSize,
-        RISK_PIPS: fmt(riskPips, 2),
+        SHARES: lotSize,
+        SIZE_LIMITED_BY: sizing.limitedBy,
+        RISK_BPS: fmt(riskBps, 2),
         RR_TARGET: config.rrTarget,
       });
     } else {

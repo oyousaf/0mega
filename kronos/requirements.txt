@@ -1,6 +1,6 @@
 # Kronos runtime (mirrors the upstream requirements, minus plotting)
 numpy
-pandas==2.2.2
+pandas>=2.2
 einops==0.8.1
 huggingface_hub==0.33.1
 safetensors==0.6.2

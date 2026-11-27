@@ -64,12 +64,12 @@ export function guardActivity() {
 }
 
 /**
- * Forex research sandbox: the existing paper-only EURUSD forward test.
- * It is simulated, never routed to a broker, and can be switched off with
- * OMEGA_FOREX_SANDBOX=false to make the whitelist apply to it too.
+ * Forex research sandbox: lets simulated forex orders bypass the whitelist.
+ * Off by default since the engine dropped forex (November 2026); only
+ * OMEGA_FOREX_SANDBOX=true turns it back on.
  */
 export function forexSandboxEnabled() {
-  return process.env.OMEGA_FOREX_SANDBOX?.trim().toLowerCase() !== "false";
+  return process.env.OMEGA_FOREX_SANDBOX?.trim().toLowerCase() === "true";
 }
 
 function isForexPair(symbol: string) {
