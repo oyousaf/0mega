@@ -38,9 +38,7 @@ export type DashboardPayload = {
 
   metrics?: {
     winRate?: number | string;
-    expectancy?: number | string;
     profitFactor?: number | string;
-    halaalRatio?: number | string;
     closedTrades?: number;
     netRealised?: number;
     netRealisedPct?: number;

@@ -99,8 +99,6 @@ export async function GET() {
         COUNT(*) FILTER (WHERE realised_pl > 0)::float /
         NULLIF(COUNT(*),0) * 100 AS win_rate,
 
-        AVG(realised_pl / NULLIF(risk_amount, 0)) AS expectancy,
-
         COUNT(*) AS closed_trades,
         COALESCE(SUM(realised_pl), 0) AS net_realised,
         AVG(EXTRACT(EPOCH FROM (closed_at - opened_at)) / 86400) AS avg_hold_days,
@@ -133,9 +131,7 @@ export async function GET() {
 
     const metrics = {
       winRate: Number(m.win_rate ?? 0).toFixed(1),
-      expectancy: Number(m.expectancy ?? 0).toFixed(2),
       profitFactor: Number(m.profit_factor ?? 0).toFixed(2),
-      halaalRatio: 100,
       closedTrades: Number(m.closed_trades ?? 0),
       netRealised: Number(m.net_realised ?? 0),
       netRealisedPct: (Number(m.net_realised ?? 0) / RISK_CONFIG.initialEquity) * 100,
