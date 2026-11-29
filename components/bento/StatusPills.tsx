@@ -49,9 +49,22 @@ export default function StatusPills() {
     ? t212.reduce((a, b) => (a.remaining / a.limit <= b.remaining / b.limit ? a : b))
     : null;
 
+  // London and the continental exchanges keep the same hours in UK time
+  // (08:00–16:30) and change clocks on the same dates, so show them as one
+  // pill unless they ever disagree.
+  const uk = data.sessions.find((s) => s.id === "UK");
+  const eu = data.sessions.find((s) => s.id === "EU");
+  const mergeEurope = Boolean(uk && eu && uk.open === eu.open && uk.nextChangeAt === eu.nextChangeAt);
+  const sessions = mergeEurope
+    ? data.sessions
+        .filter((s) => s.id !== "EU")
+        .map((s) => (s.id === "UK" ? { ...s, label: "London & Europe" } : s))
+    : data.sessions;
+  const pillName = (id: string) => (mergeEurope && id === "UK" ? "UK/EU" : id);
+
   return (
     <ul className="flex flex-wrap items-center gap-2" aria-label="Market sessions and API status">
-      {data.sessions.map((s) => {
+      {sessions.map((s) => {
         if (s.id === "CRYPTO" && data.crypto && !data.crypto.enabled) {
           return (
             <li
@@ -77,7 +90,7 @@ export default function StatusPills() {
             <span className="relative flex size-2">
               <span className={`size-2 rounded-full ${s.open ? "bg-up motion-safe:animate-breathe" : "bg-muted/50"}`} />
             </span>
-            <span className="font-semibold text-fg">{s.id}</span>
+            <span className="font-semibold text-fg">{pillName(s.id)}</span>
             <span className={s.open ? "text-up" : "text-muted"}>{s.open ? "Open" : "Closed"}</span>
             {remaining !== null && (
               <span className="font-mono tabular-nums text-muted">
