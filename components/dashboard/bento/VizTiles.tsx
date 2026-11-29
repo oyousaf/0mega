@@ -55,7 +55,7 @@ const money = (currency: string) => (v: number) =>
    Equity curve
 -------------------------------------------------- */
 
-export function EquityTile({ index }: { index: number }) {
+export function EquityTile({ index, className = "lg:col-span-8" }: { index: number; className?: string }) {
   const dashboard = useDashboard(15_000);
   const webgl = useWebGL();
   const [view, setView] = useState<"3d" | "2d">("3d");
@@ -77,7 +77,7 @@ export function EquityTile({ index }: { index: number }) {
       index={index}
       eyebrow="Live analytics"
       title="Equity curve"
-      className="lg:col-span-8 lg:row-span-2"
+      className={className}
       actions={
         <SegmentedToggle
           label="Equity chart view"
@@ -125,14 +125,14 @@ export function EquityTile({ index }: { index: number }) {
    Allocation by region
 -------------------------------------------------- */
 
-export function AllocationTile({ index }: { index: number }) {
+export function AllocationTile({ index, className = "lg:col-span-5" }: { index: number; className?: string }) {
   const { data, error } = usePolling<AllocationPayload>("/api/portfolio/allocation", 30_000);
   const webgl = useWebGL();
   const fmt = money(data?.currency ?? "GBP");
   const total = data?.regions.reduce((s, r) => s + r.value, 0) ?? 0;
 
   return (
-    <Tile index={index} eyebrow={data ? data.broker : "Portfolio"} title="Allocation by region" className="lg:col-span-5">
+    <Tile index={index} eyebrow={data ? data.broker : "Portfolio"} title="Allocation by region" className={className}>
       {!data ? (
         <Empty>{error ? `Allocation unavailable · ${error}` : "Loading positions…"}</Empty>
       ) : (
@@ -175,7 +175,7 @@ export function AllocationTile({ index }: { index: number }) {
 
 const WINDOW_LABELS: Record<number, string> = { 5: "1W", 10: "2W", 21: "1M", 63: "3M", 126: "6M" };
 
-export function SurfaceTile({ index }: { index: number }) {
+export function SurfaceTile({ index, className = "lg:col-span-12" }: { index: number; className?: string }) {
   const { data, error } = usePolling<SurfacePayload>("/api/analytics/surface", 60_000);
   const webgl = useWebGL();
   const [view, setView] = useState<"3d" | "table">("3d");
@@ -187,7 +187,7 @@ export function SurfaceTile({ index }: { index: number }) {
       index={index}
       eyebrow={data ? `${data.coverage.withData}/${data.coverage.universe} whitelisted assets` : "Whitelist"}
       title="Momentum × volatility surface"
-      className="lg:col-span-12"
+      className={className}
       actions={
         <SegmentedToggle
           label="Surface view"

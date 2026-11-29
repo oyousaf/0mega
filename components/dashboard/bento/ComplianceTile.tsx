@@ -31,12 +31,12 @@ function reasonLabel(raw: string) {
   return key.replace(/_/g, " ").toLowerCase();
 }
 
-export default function ComplianceTile({ index }: { index: number }) {
+export default function ComplianceTile({ index, className = "lg:col-span-7" }: { index: number; className?: string }) {
   const { data, error } = usePolling<CompliancePayload>("/api/compliance", 60_000);
 
   if (!data) {
     return (
-      <Tile index={index} eyebrow="Shariah" title="Halaal compliance & purification" className="lg:col-span-7">
+      <Tile index={index} eyebrow="Shariah" title="Halaal compliance & purification" className={className}>
         <p className="text-sm text-muted">{error ? `Unavailable · ${error}` : "Loading…"}</p>
       </Tile>
     );
@@ -50,7 +50,7 @@ export default function ComplianceTile({ index }: { index: number }) {
       index={index}
       eyebrow={screening.standard}
       title="Halaal compliance & purification"
-      className="lg:col-span-7"
+      className={className}
       actions={
         screening.overdue ? (
           <span className="flex items-center gap-1.5 rounded-full border border-warn/40 bg-warn/10 px-3 py-1 text-xs font-medium text-warn">

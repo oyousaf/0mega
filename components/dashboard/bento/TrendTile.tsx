@@ -12,7 +12,7 @@ const ukDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }); 
 const MARKET_TAG: Record<string, string> = { TREND_200: "US", TREND_200_EU: "UK/EU" };
 
 /** "UK/EU 08:10 ✓" / "US 14:40 next" / "US Mon 14:40" */
-function RunStatus({ leg }: { leg: TrendLeg }) {
+export function RunStatus({ leg }: { leg: TrendLeg }) {
   const tag = MARKET_TAG[leg.id] ?? leg.label;
   const last = leg.runs[0];
   const today = ukDate.format(new Date());
@@ -101,11 +101,6 @@ export default function TrendTile({ index, className = "" }: { index: number; cl
         />
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-label="Run status by market">
-        {data.legs.map((leg) => (
-          <RunStatus key={leg.id} leg={leg} />
-        ))}
-      </div>
 
       <ul
         className="mt-5 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3"

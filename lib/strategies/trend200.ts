@@ -189,7 +189,8 @@ const EU_LEG: Leg = {
   referencePrice: async (_entry, lastClose) => lastClose,
 };
 
-export const LEGS: Leg[] = [US_LEG, EU_LEG];
+// In the order they run each day (London morning, then New York).
+export const LEGS: Leg[] = [EU_LEG, US_LEG];
 const legById = (id: LegId) => LEGS.find((l) => l.id === id)!;
 
 /** Every position is sized against the combined universe of enabled legs */

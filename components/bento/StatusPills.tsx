@@ -52,6 +52,19 @@ export default function StatusPills() {
   return (
     <ul className="flex flex-wrap items-center gap-2" aria-label="Market sessions and API status">
       {data.sessions.map((s) => {
+        if (s.id === "CRYPTO" && data.crypto && !data.crypto.enabled) {
+          return (
+            <li
+              key={s.id}
+              className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-white/3 px-3 text-xs"
+              title="Crypto trading is paused"
+            >
+              <span className="size-2 rounded-full bg-muted/50" aria-hidden />
+              <span className="font-semibold text-fg">{s.id}</span>
+              <span className="text-muted">Paused</span>
+            </li>
+          );
+        }
         const remaining = s.nextChangeAt ? s.nextChangeAt - now : null;
         return (
           <li

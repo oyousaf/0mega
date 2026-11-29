@@ -4,6 +4,7 @@ export type SystemStatus = {
   now: number;
   sessions: SessionStatus[];
   broker: { mode: string; id: string; simulated: boolean; forexSandbox: boolean };
+  crypto?: { enabled: boolean; broker: string | null };
   rateLimit: {
     health: "healthy" | "busy" | "throttled";
     buckets: {
