@@ -34,7 +34,7 @@ async function getMarkPrice(symbol: string): Promise<number | null> {
 
   // The stock quote feeds (Finnhub/Polygon) are US-only: "AZN" or "ASML"
   // there is the US ADR in USD, not the LSE/Euronext line held here.
-  if (entry && entry.region !== "US") return null;
+  if (entry && entry.region !== "US" && entry.assetClass !== "crypto") return null;
 
   const asset =
     entry?.assetClass === "crypto"
