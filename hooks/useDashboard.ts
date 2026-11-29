@@ -42,6 +42,10 @@ export type DashboardPayload = {
     profitFactor?: number | string;
     halaalRatio?: number | string;
     closedTrades?: number;
+    netRealised?: number;
+    netRealisedPct?: number;
+    avgHoldDays?: number | null;
+    feesPaid?: number;
     avgPl?: number;
     avgWin?: number | null;
     avgLoss?: number | null;

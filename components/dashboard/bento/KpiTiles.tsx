@@ -54,10 +54,20 @@ export function PerformanceTile({ index, className = "lg:col-span-12" }: { index
   const avgLoss = m?.avgLoss ?? null;
   const rr = avgWin !== null && avgLoss !== null && avgLoss < 0 ? avgWin / Math.abs(avgLoss) : null;
   const none = n === 0;
+  const net = Number(m?.netRealised ?? 0);
+  const netPct = Number(m?.netRealisedPct ?? 0);
+  const hold = m?.avgHoldDays ?? null;
+  const fees = Number(m?.feesPaid ?? 0);
 
   return (
     <Tile index={index} eyebrow="All closed trades" title="Performance" className={className}>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+        <Stat
+          label="Net realised"
+          value={none ? "—" : gbp(net)}
+          tone={none ? "gold" : net > 0 ? "up" : net < 0 ? "down" : "default"}
+          hint={none ? "after fees" : `${netPct >= 0 ? "+" : ""}${netPct.toFixed(2)}% of starting balance, after fees`}
+        />
         <Stat label="Closed trades" value={n} />
         <Stat label="Win rate" value={none ? "—" : `${winRate.toFixed(1)}%`} hint="share of trades closed in profit" />
         <Stat
@@ -77,10 +87,24 @@ export function PerformanceTile({ index, className = "lg:col-span-12" }: { index
           hint="total won ÷ total lost"
         />
         <Stat
-          label="RR (avg win : loss)"
+          label="Win : loss size"
           value={rr === null ? "—" : `${rr.toFixed(2)} : 1`}
           tone={rr === null ? "default" : rr >= 1 ? "up" : "warn"}
-          hint={avgWin !== null && avgLoss !== null ? `${gbp(avgWin)} vs ${gbp(avgLoss)}` : "no stop-loss, so measured on results"}
+          hint={
+            avgWin !== null && avgLoss !== null
+              ? `avg win ${gbp(avgWin)} vs loss ${gbp(avgLoss)}`
+              : "average win ÷ average loss"
+          }
+        />
+        <Stat
+          label="Avg hold"
+          value={hold === null ? "—" : hold < 1 ? `${Math.round(hold * 24)} h` : `${hold.toFixed(1)} days`}
+          hint="open to close"
+        />
+        <Stat
+          label="Fees paid"
+          value={none ? "—" : `£${fees.toFixed(2)}`}
+          hint="stamp duty, FX and exchange fees"
         />
       </div>
     </Tile>

@@ -1,6 +1,28 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
+import { lineFeeBps } from "@/lib/market/tradingCosts";
+import { convert } from "@/lib/marketData/fx";
+
+/** Modelled fees (stamp duty, FX, crypto taker) on closed trades, in GBP */
+async function feesPaidGbp() {
+  const { rows } = await pool.query<{ symbol: string; side: "BUY" | "SELL"; entry_price: string; exit_price: string; qty: string }>(
+    `SELECT symbol, side, entry_price, exit_price, qty FROM paper_trades WHERE is_closed = true`,
+  );
+  let total = 0;
+  for (const r of rows) {
+    const line = getWhitelistEntry(r.symbol);
+    if (!line) continue;
+    const qty = Number(r.qty);
+    const close = r.side === "BUY" ? "SELL" : "BUY";
+    const local =
+      (Number(r.entry_price) * qty * lineFeeBps(line, r.side) + Number(r.exit_price) * qty * lineFeeBps(line, close)) /
+      10_000;
+    total += line.exchange.currency === "GBP" ? local : await convert(local, line.exchange.currency, "GBP").catch(() => 0);
+  }
+  return total;
+}
 
 export async function GET() {
   try {
@@ -80,6 +102,8 @@ export async function GET() {
         AVG(realised_pl / NULLIF(risk_amount, 0)) AS expectancy,
 
         COUNT(*) AS closed_trades,
+        COALESCE(SUM(realised_pl), 0) AS net_realised,
+        AVG(EXTRACT(EPOCH FROM (closed_at - opened_at)) / 86400) AS avg_hold_days,
         AVG(realised_pl) AS avg_pl,
         AVG(realised_pl) FILTER (WHERE realised_pl > 0) AS avg_win,
         AVG(realised_pl) FILTER (WHERE realised_pl < 0) AS avg_loss,
@@ -113,6 +137,10 @@ export async function GET() {
       profitFactor: Number(m.profit_factor ?? 0).toFixed(2),
       halaalRatio: 100,
       closedTrades: Number(m.closed_trades ?? 0),
+      netRealised: Number(m.net_realised ?? 0),
+      netRealisedPct: (Number(m.net_realised ?? 0) / RISK_CONFIG.initialEquity) * 100,
+      avgHoldDays: m.avg_hold_days === null || m.avg_hold_days === undefined ? null : Number(m.avg_hold_days),
+      feesPaid: Number(m.closed_trades ?? 0) > 0 ? await feesPaidGbp() : 0,
       avgPl: Number(m.avg_pl ?? 0),
       avgWin: m.avg_win === null || m.avg_win === undefined ? null : Number(m.avg_win),
       avgLoss: m.avg_loss === null || m.avg_loss === undefined ? null : Number(m.avg_loss),
