@@ -154,10 +154,11 @@ async function calculateRealisedPl(params: {
 
   // Net of modelled fees on both fills (Trading 212 FX conversion,
   // Binance taker fee); brokers don't report these per order.
-  const config = getSymbolConfig(params.symbol);
-  const fees = config
-    ? feeOnFill(config, params.entry * params.qty) + feeOnFill(config, params.exit * params.qty)
-    : 0;
+  const market = marketOf(params.symbol);
+  const fees =
+    market === "forex"
+      ? 0
+      : feeOnFill({ market }, params.entry * params.qty) + feeOnFill({ market }, params.exit * params.qty);
 
   return cleanZero(await toGbp(params.symbol, priceMove * params.qty - fees));
 }
@@ -171,9 +172,11 @@ export async function executeTradeIntent(intent: {
   symbol: string;
   qty: number;
   side: OrderSide;
-  rawSl: number;
+  /** null for strategies without a stop (daily trend): the whole position is at risk */
+  rawSl: number | null;
   rawTp1?: number | null;
   entryPrice?: number;
+  strategy?: string;
 }): Promise<OpenResult> {
   try {
     if (!getSymbolConfig(intent.symbol) && !getWhitelistEntry(intent.symbol)) {
@@ -194,33 +197,35 @@ export async function executeTradeIntent(intent: {
 
     const entry = assertFinite(intent.entryPrice, "INVALID_ENTRY");
 
-    const sl = assertFinite(intent.rawSl, "INVALID_SL");
+    const sl = intent.rawSl === null ? null : assertFinite(intent.rawSl, "INVALID_SL");
 
     const tp1 =
       intent.rawTp1 === null || intent.rawTp1 === undefined
         ? null
         : assertFinite(intent.rawTp1, "INVALID_TP");
 
-    validateLevelDistance({
-      entry,
-      level: sl,
-      label: "SL",
-    });
-
-    if (tp1 !== null) {
+    if (sl !== null) {
       validateLevelDistance({
         entry,
-        level: tp1,
-        label: "TP1",
+        level: sl,
+        label: "SL",
+      });
+
+      if (tp1 !== null) {
+        validateLevelDistance({
+          entry,
+          level: tp1,
+          label: "TP1",
+        });
+      }
+
+      validateTradeGeometry({
+        side: intent.side,
+        entry,
+        sl,
+        tp1,
       });
     }
-
-    validateTradeGeometry({
-      side: intent.side,
-      entry,
-      sl,
-      tp1,
-    });
 
     const adapter = getExecutionAdapter(intent.symbol);
 
@@ -247,12 +252,12 @@ export async function executeTradeIntent(intent: {
     const riskAmount = await calculateRiskAmount({
       symbol: intent.symbol,
       entry: filledEntry,
-      sl,
+      sl: sl ?? 0,
       qtyLots: filledQty,
     });
 
     const rr =
-      tp1 === null
+      tp1 === null || sl === null
         ? null
         : Math.abs(tp1 - filledEntry) / Math.abs(filledEntry - sl);
 
@@ -276,14 +281,16 @@ export async function executeTradeIntent(intent: {
           is_closed,
           realised_pl,
           market,
-          broker
+          broker,
+          strategy
         )
         VALUES (
           $1,$2,$3,$4,$5,$6,$7,$8,$9,
           false,
           NULL,
           $10,
-          $11
+          $11,
+          $12
         )
         RETURNING id
         `,
@@ -299,6 +306,7 @@ export async function executeTradeIntent(intent: {
           riskAmount,
           marketOf(intent.symbol),
           brokerResult.broker,
+          intent.strategy ?? "MARKET_STRUCTURE",
         ],
       );
 
@@ -365,7 +373,7 @@ CLOSE TRADE
 
 export async function closeTrade(
   tradeId: number,
-  reason: "SL_HIT" | "TP_HIT" | "MANUAL",
+  reason: "SL_HIT" | "TP_HIT" | "MANUAL" | "TREND_EXIT" | "DIVEST",
   exitPrice: number,
 ): Promise<CloseResult> {
   const client = await pool.connect();

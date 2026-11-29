@@ -35,6 +35,11 @@ ENGINE CONFIG
 const ENGINE = {
   testMode: String(process.env.OMEGA_TEST_MODE).toLowerCase() === "true",
 
+  // The 5-minute strategy lost money in backtests (npm run backtest), so it
+  // no longer opens trades unless explicitly re-enabled. The loop keeps
+  // running for bars, Kronos shadow forecasts and exits on any open trades.
+  intradayEntries: process.env.OMEGA_INTRADAY_ENTRIES?.trim().toLowerCase() === "true",
+
   paperAccountEquity: RISK_CONFIG.initialEquity,
 
   riskPerTrade: RISK_CONFIG.riskPerTrade,
@@ -528,6 +533,10 @@ async function processSymbolInner(
     return;
   }
 
+  if (!ENGINE.intradayEntries && !ENGINE.testMode) {
+    return;
+  }
+
   if (!ENGINE.testMode) {
     const event = await activeEventBlackout(symbol);
     if (event) {
@@ -665,6 +674,7 @@ export async function startPriceLoop() {
     loopId,
     symbols: [...runtime.keys()],
     testMode: ENGINE.testMode,
+    intradayEntries: ENGINE.intradayEntries,
     apiFetchEveryNMinutes: ENGINE.apiFetchEveryNMinutes,
   });
 

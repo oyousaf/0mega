@@ -179,7 +179,9 @@ export class GuardedAdapter implements ExecutionAdapter {
     /* 1. Whitelist */
     const entry = getWhitelistEntry(request.symbol);
     if (!entry) return fail("NOT_WHITELISTED");
-    if (!entry.enabled) return fail(entry.disabledReason ?? "WHITELIST_DISABLED");
+    // Disabled entries are reduce-only: selling an existing holding to
+    // divest is allowed, buying is not.
+    if (!entry.enabled && request.side === "BUY") return fail(entry.disabledReason ?? "WHITELIST_DISABLED");
 
     /* 3. Asset class */
     if (!caps.assetClasses.includes(entry.assetClass)) return fail(`ASSET_CLASS_${entry.assetClass}`);

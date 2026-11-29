@@ -13,6 +13,13 @@ export function register() {
 
   if (process.env.OMEGA_ENGINE_ENABLED?.toLowerCase() !== "true") return;
 
+  // Daily Trend 200 on the US whitelist (OMEGA_DAILY_TREND=false to stop).
+  if (process.env.OMEGA_DAILY_TREND?.trim().toLowerCase() !== "false") {
+    void import("@/lib/strategies/trend200")
+      .then(({ startTrendScheduler }) => startTrendScheduler())
+      .catch((error: unknown) => console.error("[TREND_200_STARTUP_FAILED]", error));
+  }
+
   setTimeout(() => {
     void import("@/lib/engine/priceLoop")
       .then(({ startPriceLoop }) => startPriceLoop())

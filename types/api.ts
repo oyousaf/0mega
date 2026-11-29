@@ -128,3 +128,33 @@ export type KronosPayload =
         bandBps: [number, number];
       }[];
     };
+
+export type TrendPayload = {
+  strategy: string;
+  asOf: string;
+  universe: number;
+  rows: {
+    symbol: string;
+    close: number;
+    sma200: number;
+    distancePct: number;
+    above: boolean;
+    held: boolean;
+    qty: number | null;
+    entryPrice: number | null;
+    openedAt: string | null;
+  }[];
+  scheduler: { scheduled: boolean; lastError: string | null; nextRunAt: number | null };
+  runs: {
+    run_date: string;
+    status: string;
+    started_at: string;
+    finished_at: string | null;
+    summary: {
+      above?: number;
+      exits?: { symbol: string; ok: boolean; error?: string }[];
+      entries?: { symbol: string; ok: boolean; error?: string }[];
+      error?: string;
+    } | null;
+  }[];
+};

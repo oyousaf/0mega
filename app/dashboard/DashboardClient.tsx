@@ -9,6 +9,7 @@ import { EquityTile, AllocationTile, SurfaceTile } from "@/components/dashboard/
 import ComplianceTile from "@/components/dashboard/bento/ComplianceTile";
 import { TodayTile, QualityTile, EventTile } from "@/components/dashboard/bento/KpiTiles";
 import KronosTile from "@/components/dashboard/bento/KronosTile";
+import TrendTile from "@/components/dashboard/bento/TrendTile";
 import StrategyLeaderboard from "@/components/dashboard/analytics/StrategyLeaderboard";
 import SymbolLeaderboard from "@/components/dashboard/analytics/SymbolLeaderboard";
 import StrategyMiniCards from "@/components/dashboard/analytics/StrategyMiniCards";
@@ -37,6 +38,8 @@ export default function DashboardClient() {
         tabIndex={-1}
         className="mt-4 grid grid-cols-1 gap-4 px-0 pb-[calc(env(safe-area-inset-bottom)+5rem)] outline-hidden lg:auto-rows-min lg:grid-cols-12"
       >
+        <TrendTile index={0} className="lg:col-span-12" />
+
         <EquityTile index={0} />
         <TodayTile index={1} />
         <QualityTile index={2} />

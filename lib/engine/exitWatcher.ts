@@ -52,6 +52,7 @@ export async function runExitWatcher(candle: Candle): Promise<boolean> {
       FROM paper_trades
       WHERE symbol = $1
         AND is_closed = false
+        AND sl IS NOT NULL
       ORDER BY id ASC
       `,
       [symbol],

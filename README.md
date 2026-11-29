@@ -68,6 +68,24 @@ requests stay local.
 
 ## 📈 What the engine trades
 
+**Current mode (from 30 November 2026): Trend 200, daily, US whitelist.**
+Every enabled US stock on the halal whitelist is held while its last close
+is above its 200-day average and sold when it closes below
+(`lib/strategies/trend200.ts`). It runs once per New York trading day at
+09:40 (14:40 UK in winter) through Trading 212, each position sized at
+account value / universe size, with no stops and no leverage. Runs are
+logged in `strategy_runs` (one per day, failed runs retried up to three
+times). `OMEGA_DAILY_TREND=false` stops it.
+
+The 5-minute strategy described below no longer opens trades
+(`OMEGA_INTRADAY_ENTRIES=true` re-enables it): its backtest lost money
+before and after costs. Its loop still runs for Kronos shadow forecasts.
+Crypto is paused (`OMEGA_CRYPTO_ENABLED=false`) until the stock run has
+been clean for a few weeks. Whitelist entries that are disabled can still
+be sold, never bought.
+
+### 5-minute strategy (retired from trading)
+
 Halal spot equities and spot crypto, long only, no leverage. Forex and spot-gold CFDs
 were dropped in November 2026: as retail brokers offer them (leveraged,
 overnight swap interest, no hand-to-hand settlement) they fail AAOIFI
