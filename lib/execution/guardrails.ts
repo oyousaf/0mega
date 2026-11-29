@@ -4,10 +4,7 @@ import {
 } from "@/lib/compliance/halalWhitelist";
 import { isSessionOpen } from "@/lib/market/sessions";
 import { convert } from "@/lib/marketData/fx";
-import {
-  isScheduleOpen,
-  resolveSymbol,
-} from "@/lib/execution/adapters/trading212/instrumentResolver";
+import { resolveSymbol } from "@/lib/execution/adapters/trading212/instrumentResolver";
 import type {
   ExecutionAdapter,
   ExecutionResult,
@@ -84,10 +81,7 @@ const fail = (reason: string): Check => ({ ok: false, reason });
 function sessionOpenFor(entry: WhitelistEntry, adapter: ExecutionAdapter): boolean {
   const clockOpen = isSessionOpen(entry.session);
   if (adapter.capabilities.simulated) return clockOpen;
-
-  const inst = resolveSymbol(entry.symbol);
-  const scheduled = inst ? isScheduleOpen(inst.workingScheduleId) : null;
-  return scheduled ?? clockOpen;
+  return adapter.instrumentStatus?.(entry.symbol).sessionOpen ?? clockOpen;
 }
 
 export class GuardedAdapter implements ExecutionAdapter {
@@ -101,6 +95,10 @@ export class GuardedAdapter implements ExecutionAdapter {
 
   get capabilities() {
     return this.inner.capabilities;
+  }
+
+  instrumentStatus(symbol: string) {
+    return this.inner.instrumentStatus?.(symbol) ?? { available: true, sessionOpen: null };
   }
 
   getAccount() {
@@ -186,7 +184,9 @@ export class GuardedAdapter implements ExecutionAdapter {
     /* 3. Asset class */
     if (!caps.assetClasses.includes(entry.assetClass)) return fail(`ASSET_CLASS_${entry.assetClass}`);
 
-    if (!caps.simulated && !resolveSymbol(entry.symbol)) return fail("INSTRUMENT_UNRESOLVED");
+    if (!caps.simulated && !this.inner.instrumentStatus?.(entry.symbol).available) {
+      return fail("INSTRUMENT_UNRESOLVED");
+    }
 
     /* 4. Session */
     if (!sessionOpenFor(entry, this.inner)) return fail(`SESSION_CLOSED_${entry.session}`);

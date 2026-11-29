@@ -74,7 +74,11 @@ const PAR: ExchangeMeta = { mic: "XPAR", name: "Euronext Paris", country: "FR", 
 const XETRA: ExchangeMeta = { mic: "XETR", name: "Xetra", country: "DE", currency: "EUR" };
 const SIX: ExchangeMeta = { mic: "XSWX", name: "SIX Swiss Exchange", country: "CH", currency: "CHF" };
 const CPH: ExchangeMeta = { mic: "XCSE", name: "Nasdaq Copenhagen", country: "DK", currency: "DKK" };
-const SPOT_CRYPTO: ExchangeMeta = { mic: "SPOT", name: "Spot crypto venue", country: "—", currency: "USD" };
+const SPOT_CRYPTO: ExchangeMeta = { mic: "SPOT", name: "Binance spot (USDT)", country: "—", currency: "USD" };
+
+export function cryptoEnabled() {
+  return process.env.OMEGA_CRYPTO_ENABLED?.trim().toLowerCase() === "true";
+}
 
 const EQ = ["STOCK"];
 const FUND = ["ETF"];
@@ -193,9 +197,10 @@ export const HALAL_WHITELIST: readonly WhitelistEntry[] = [
   },
 
   /* ---------- Spot crypto ---------- */
-  // Listed for completeness. No spot crypto execution adapter exists in
-  // this repo (Trading 212's API is Invest/ISA equities only), so these
-  // stay disabled until one is added and registered in the router.
+  // Spot coins via Binance (lib/execution/adapters/binance). Scholarly
+  // opinion on crypto is divided and AAOIFI has no standard for it, so
+  // these stay off until OMEGA_CRYPTO_ENABLED=true records that a ruling
+  // was obtained.
   ...(["BTC", "ETH", "SOL", "ADA", "XRP"] as const).map(
     (symbol): WhitelistEntry => ({
       symbol,
@@ -206,8 +211,9 @@ export const HALAL_WHITELIST: readonly WhitelistEntry[] = [
       exchange: SPOT_CRYPTO,
       session: "CRYPTO",
       brokerTypes: [],
-      enabled: false,
-      disabledReason: "NO_SPOT_CRYPTO_ADAPTER",
+      purificationPct: 0,
+      enabled: cryptoEnabled(),
+      disabledReason: cryptoEnabled() ? undefined : "AWAITING_SHARIAH_RULING",
     }),
   ),
 ];

@@ -12,6 +12,10 @@ export function getPriceProvider(symbol: string, timeframe: Timeframe) {
     return getUsEquityProvider(symbol, timeframe);
   }
 
+  if (entry?.assetClass === "crypto") {
+    return getCryptoProvider(`${symbol}USDT`, timeframe);
+  }
+
   if (symbol === "BTCUSDT" || symbol === "ETHUSDT") {
     return getCryptoProvider(symbol, timeframe);
   }

@@ -5,6 +5,7 @@ import type {
   BrokerPosition,
   ExecutionAdapter,
   ExecutionResult,
+  InstrumentStatus,
   OrderRequest,
 } from "@/lib/execution/types";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./client";
 import {
   ensureInstrumentsLoaded,
+  isScheduleOpen,
   resolveSymbol,
   resolveTicker,
 } from "./instrumentResolver";
@@ -82,6 +84,12 @@ export class Trading212Adapter implements ExecutionAdapter {
     assetClasses: ["equity", "etf", "etc"],
     simulated: false,
   };
+
+  instrumentStatus(symbol: string): InstrumentStatus {
+    const inst = resolveSymbol(symbol);
+    if (!inst) return { available: false, sessionOpen: null };
+    return { available: true, sessionOpen: isScheduleOpen(inst.workingScheduleId) };
+  }
 
   async getAccount(): Promise<AccountSnapshot> {
     const s = await t212Request<T212AccountSummary>("/equity/account/summary");

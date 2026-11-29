@@ -83,9 +83,19 @@ export type AdapterCapabilities = {
   simulated: boolean;
 };
 
+export type InstrumentStatus = {
+  /** The broker offers this instrument */
+  available: boolean;
+  /** Broker's own trading schedule; null = unknown, fall back to the clock */
+  sessionOpen: boolean | null;
+};
+
 export interface ExecutionAdapter {
   readonly id: string;
   readonly capabilities: AdapterCapabilities;
+
+  /** Real brokers only: whether the broker lists and is trading the symbol */
+  instrumentStatus?(symbol: string): InstrumentStatus;
 
   getAccount(): Promise<AccountSnapshot>;
   getPositions(): Promise<BrokerPosition[]>;

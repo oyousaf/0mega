@@ -252,8 +252,10 @@ async function calculateShares(params: {
   const caps = { risk: byRisk, cash: byCash, position: byPosition };
   const [limitedBy, raw] = Object.entries(caps).sort((a, b) => a[1] - b[1])[0];
 
-  // Two decimals keeps fractional orders within broker precision.
-  return { shares: Math.floor(raw * 100) / 100, limitedBy };
+  // Round down to the instrument's quantity precision (the broker
+  // adapter floors again to its exact step size).
+  const scale = 10 ** config.qtyDecimals;
+  return { shares: Math.floor(raw * scale) / scale, limitedBy };
 }
 
 async function accountEquity() {
@@ -462,7 +464,7 @@ async function processSymbolInner(
 
   if (!running || currentLoopId() !== loopId) return;
 
-  if (!ENGINE.testMode && isWeekend()) {
+  if (!ENGINE.testMode && config.session !== "CRYPTO" && isWeekend()) {
     return;
   }
 
@@ -925,7 +927,8 @@ export async function startPriceLoop() {
           }
         }
 
-        if (!ENGINE.testMode && isWeekend()) {
+        const anyAlwaysOpen = [...runtime.values()].some((r) => r.config.session === "CRYPTO");
+        if (!ENGINE.testMode && !anyAlwaysOpen && isWeekend()) {
           console.log("[PAUSE] weekend market closed");
 
           await interruptibleSleep(msUntilNextMinute(), loopId);

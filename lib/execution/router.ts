@@ -3,6 +3,8 @@ import { GuardedAdapter } from "./guardrails";
 import { PaperAdapter } from "./adapters/PaperAdapter";
 import { Trading212Adapter } from "./adapters/trading212/Trading212Adapter";
 import { t212Configured } from "./adapters/trading212/client";
+import { BinanceSpotAdapter } from "./adapters/binance/BinanceSpotAdapter";
+import { binanceConfigured } from "./adapters/binance/client";
 
 /**
  * Execution router: the single entry point for placing orders.
@@ -12,12 +14,17 @@ import { t212Configured } from "./adapters/trading212/client";
  *                            unless live is explicitly confirmed)
  *   OMEGA_BROKER=paper       everything simulated (default)
  *
+ * Whitelisted spot crypto goes to Binance spot (testnet unless live is
+ * explicitly confirmed) whenever Binance keys are present.
+ *
  * Forex pairs always stay on the paper sandbox: no halal broker route
  * exists for them.
  */
 
 declare global {
-  var __OMEGA_ADAPTERS__: { paper?: GuardedAdapter; t212?: GuardedAdapter } | undefined;
+  var __OMEGA_ADAPTERS__:
+    | { paper?: GuardedAdapter; t212?: GuardedAdapter; binance?: GuardedAdapter }
+    | undefined;
 }
 
 function adapters() {
@@ -47,8 +54,18 @@ export function trading212Adapter(): GuardedAdapter | null {
   return a.t212;
 }
 
+export function binanceAdapter(): GuardedAdapter | null {
+  if (!binanceConfigured()) return null;
+  const a = adapters();
+  a.binance ??= new GuardedAdapter(new BinanceSpotAdapter());
+  return a.binance;
+}
+
 export function getExecutionAdapter(symbol: string): GuardedAdapter {
   const entry = getWhitelistEntry(symbol);
+  if (entry?.assetClass === "crypto") {
+    return binanceAdapter() ?? paperAdapter();
+  }
   if (entry && brokerMode() === "trading212") {
     return trading212Adapter() ?? paperAdapter();
   }

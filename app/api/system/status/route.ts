@@ -5,7 +5,9 @@ import {
   rateLimitSnapshot,
 } from "@/lib/execution/adapters/trading212/rateLimiter";
 import { resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
-import { brokerMode, primaryAdapter } from "@/lib/execution/router";
+import { binanceAdapter, brokerMode, primaryAdapter } from "@/lib/execution/router";
+import { binanceWeight } from "@/lib/execution/adapters/binance/client";
+import { cryptoEnabled } from "@/lib/compliance/halalWhitelist";
 import { twelveDataUsage } from "@/lib/marketData/twelveData";
 import { forexSandboxEnabled } from "@/lib/execution/guardrails";
 
@@ -30,6 +32,11 @@ export async function GET() {
       twelveData: twelveDataUsage(now),
     },
     resolver: resolverStatus(),
+    crypto: {
+      enabled: cryptoEnabled(),
+      broker: binanceAdapter()?.id ?? null,
+      weight: binanceWeight(),
+    },
     engine: { running: Boolean(globalThis.__OMEGA_ENGINE_RUNNING__) },
   });
 }

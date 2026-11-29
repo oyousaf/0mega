@@ -1,9 +1,11 @@
 import type { SessionId } from "@/lib/market/sessions";
+import { cryptoEnabled, getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
 
 /**
  * Instruments the strategy engine trades. Halal spot only: every symbol
- * here must be an enabled entry in the halal whitelist, traded long-only
- * with no leverage. Forex and spot-gold CFDs were removed in November 2026
+ * here must be an enabled entry in the halal whitelist (anything else is
+ * dropped at start-up and rejected again by the guardrails), traded
+ * long-only with no leverage. Forex and spot-gold CFDs were removed in November 2026
  * (leveraged, swap-bearing and not settled hand to hand, so they fail
  * AAOIFI Shari'ah Standard No. 1).
  *
@@ -15,7 +17,7 @@ export type Timeframe = "1m" | "5m" | "15m";
 
 export type SymbolConfig = {
   symbol: string;
-  market: "equity";
+  market: "equity" | "crypto";
   session: SessionId;
   timeframe: Timeframe;
 
@@ -46,6 +48,9 @@ export type SymbolConfig = {
 
   /** Largest single position as a share of account equity (no leverage) */
   maxPositionPct: number;
+
+  /** Decimal places for order quantity before the broker's own step */
+  qtyDecimals: number;
 };
 
 /** Defaults for liquid US large caps on 5-minute bars */
@@ -81,6 +86,32 @@ function usLargeCap(symbol: string, overrides: Partial<SymbolConfig> = {}): Symb
     skipCloseMinutes: 15,
 
     maxPositionPct: 0.2,
+    qtyDecimals: 2,
+    ...overrides,
+  };
+}
+
+/**
+ * Spot coins on 5-minute bars, 24/7. Wider spike and range thresholds than
+ * equities because crypto routinely moves more per bar.
+ */
+function spotCoin(symbol: string, overrides: Partial<SymbolConfig> = {}): SymbolConfig {
+  return {
+    ...usLargeCap(symbol),
+    market: "crypto",
+    session: "CRYPTO",
+    maxSpreadBps: 6,
+    baseSpreadBps: 1,
+    minVolPct: 0.0008,
+    regimeWindow: 96,
+    regimeMinPct: 0.0009,
+    minRangePct: 0.004,
+    minActivationRangeBps: 50,
+    newsSpikeBps: 400,
+    skipOpenMinutes: 0,
+    skipCloseMinutes: 0,
+    maxPositionPct: 0.15,
+    qtyDecimals: 5,
     ...overrides,
   };
 }
@@ -103,16 +134,30 @@ const UNIVERSE = [
   "HD",
 ] as const;
 
-export const SYMBOL_CONFIG: Record<string, SymbolConfig> = Object.fromEntries(
-  UNIVERSE.map((symbol) => [symbol, usLargeCap(symbol)]),
-);
+/** The most liquid whitelisted coins; the others stay holdings-only */
+const CRYPTO_UNIVERSE = ["BTC", "ETH", "SOL"] as const;
 
-/** `OMEGA_SYMBOLS=NVDA,AAPL` narrows the universe; unknown symbols are ignored */
+export const SYMBOL_CONFIG: Record<string, SymbolConfig> = Object.fromEntries([
+  ...UNIVERSE.map((symbol) => [symbol, usLargeCap(symbol)] as const),
+  ...CRYPTO_UNIVERSE.map((symbol) => [symbol, spotCoin(symbol)] as const),
+]);
+
+/** Whitelisted and enabled right now (crypto needs OMEGA_CRYPTO_ENABLED) */
+function tradable(symbol: string) {
+  const entry = getWhitelistEntry(symbol);
+  return Boolean(entry?.enabled) && (entry?.assetClass !== "crypto" || cryptoEnabled());
+}
+
+/**
+ * `OMEGA_SYMBOLS=NVDA,BTC` narrows the universe. Symbols that aren't
+ * configured, whitelisted and enabled are always dropped.
+ */
 export const ACTIVE_SYMBOLS: string[] = (() => {
+  const all = Object.keys(SYMBOL_CONFIG).filter(tradable);
   const fromEnv = process.env.OMEGA_SYMBOLS?.split(",")
     .map((s) => s.trim().toUpperCase())
-    .filter((s) => s in SYMBOL_CONFIG);
-  return fromEnv?.length ? fromEnv : [...UNIVERSE];
+    .filter((s) => all.includes(s));
+  return fromEnv?.length ? fromEnv : all;
 })();
 
 export function getSymbolConfig(symbol: string): SymbolConfig | null {

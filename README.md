@@ -68,7 +68,7 @@ requests stay local.
 
 ## 📈 What the engine trades
 
-Halal spot equities only, long only, no leverage. Forex and spot-gold CFDs
+Halal spot equities and spot crypto, long only, no leverage. Forex and spot-gold CFDs
 were dropped in November 2026: as retail brokers offer them (leveraged,
 overnight swap interest, no hand-to-hand settlement) they fail AAOIFI
 Shari'ah Standard No. 1.
@@ -82,6 +82,15 @@ Shari'ah Standard No. 1.
   and skipped.
 - **Sizing:** 0.5% of equity at risk per trade, capped by available cash and
   20% of equity per position. P&L and risk are booked in GBP.
+- **Crypto:** BTC, ETH and SOL on 5-minute Binance bars, 24/7, through the
+  Binance spot adapter (testnet by default). Off until
+  `OMEGA_CRYPTO_ENABLED=true`: scholarly opinion on crypto is divided and
+  AAOIFI has no standard for it, so turning it on records that you've
+  taken a ruling. Positions are capped at 15% of equity.
+
+Every symbol the engine trades must be configured, on the halal whitelist
+and enabled; anything else is dropped at start-up, and the guardrails
+reject it again at order time.
 
 ## 🔌 Execution Layer
 
@@ -120,7 +129,10 @@ engine ─▶ executionHelpers ─▶ router ─▶ GuardedAdapter ─▶ PaperA
 | `OMEGA_PURIFICATION_PCT` | Default purification percentage (5); interest is always 100% |
 | `OMEGA_CASH_BUFFER_PCT` | Headroom kept above order cost on buys (1) |
 | `OMEGA_FOREX_SANDBOX` | `true` lets simulated forex bypass the whitelist (off; the engine no longer trades forex) |
-| `OMEGA_SYMBOLS` | Comma-separated subset of the engine universe (default: all 15 US large caps) |
+| `OMEGA_SYMBOLS` | Comma-separated subset of the engine universe (default: every enabled symbol) |
+| `OMEGA_CRYPTO_ENABLED` | `true` enables the whitelisted coins (BTC, ETH, SOL, ADA, XRP); off by default |
+| `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | Binance spot testnet HMAC keys (testnet.binance.vision) |
+| `BINANCE_TESTNET` + `OMEGA_LIVE_TRADING` | Live Binance needs `false` and `true` plus `BINANCE_LIVE_*` keys; otherwise testnet |
 | `ALPACA_DATA_KEY`, `ALPACA_DATA_SECRET` | Alpaca market-data keys for US 5-minute bars (falls back to `ALPACA_PAPER_*`); data only, no orders |
 | `OMEGA_FETCH_EVERY_MINUTES`, `OMEGA_CANDLE_SETTLE_MS` | Engine fetch cadence (1) and post-minute settle delay (3000) |
 | `TWELVE_DATA_CREDITS_PER_MIN` | Twelve Data plan limit (8); the engine keeps 3 in reserve |
