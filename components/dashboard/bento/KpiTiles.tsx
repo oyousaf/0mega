@@ -40,48 +40,49 @@ export function TodayTile({ index, className = "lg:col-span-4" }: { index: numbe
   );
 }
 
-/** Strategy quality metrics across all closed trades */
-export function QualityTile({ index, className = "lg:col-span-4" }: { index: number; className?: string }) {
+const gbp = (v: number) =>
+  `${v < 0 ? "−" : v > 0 ? "+" : ""}£${Math.abs(v).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Closed-trade performance at a glance */
+export function PerformanceTile({ index, className = "lg:col-span-12" }: { index: number; className?: string }) {
   const m = useDashboard(15_000)?.metrics;
+  const n = Number(m?.closedTrades ?? 0);
+  const winRate = Number(m?.winRate ?? 0);
   const pf = Number(m?.profitFactor ?? 0);
-  const exp = Number(m?.expectancy ?? 0);
+  const avgPl = Number(m?.avgPl ?? 0);
+  const avgWin = m?.avgWin ?? null;
+  const avgLoss = m?.avgLoss ?? null;
+  const rr = avgWin !== null && avgLoss !== null && avgLoss < 0 ? avgWin / Math.abs(avgLoss) : null;
+  const none = n === 0;
 
   return (
-    <Tile index={index} eyebrow="All closed trades" title="Edge" className={className}>
-      <div className="grid grid-cols-2 gap-4">
-        <Stat label="Win rate" value={`${m?.winRate ?? 0}%`} />
-        <Stat label="Expectancy" value={`${exp.toFixed(2)}R`} tone={exp > 0 ? "up" : exp < 0 ? "down" : "default"} />
-        <Stat label="Profit factor" value={pf.toFixed(2)} tone={pf >= 1.2 ? "up" : pf > 0 && pf < 1 ? "down" : "default"} />
-        <Stat label="Halaal ratio" value={`${m?.halaalRatio ?? 100}%`} tone="gold" />
+    <Tile index={index} eyebrow="All closed trades" title="Performance" className={className}>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <Stat label="Closed trades" value={n} />
+        <Stat label="Win rate" value={none ? "—" : `${winRate.toFixed(1)}%`} hint="share of trades closed in profit" />
+        <Stat
+          label="Expectancy"
+          value={none ? "—" : gbp(avgPl)}
+          tone={none ? "default" : avgPl > 0 ? "up" : avgPl < 0 ? "down" : "default"}
+          hint={
+            m?.avgReturnPct !== null && m?.avgReturnPct !== undefined
+              ? `average per trade · ${m.avgReturnPct >= 0 ? "+" : ""}${m.avgReturnPct.toFixed(2)}% of the position`
+              : "average profit per trade"
+          }
+        />
+        <Stat
+          label="Profit factor"
+          value={none || pf === 0 ? "—" : pf.toFixed(2)}
+          tone={none ? "default" : pf >= 1.2 ? "up" : pf > 0 && pf < 1 ? "down" : "default"}
+          hint="total won ÷ total lost"
+        />
+        <Stat
+          label="RR (avg win : loss)"
+          value={rr === null ? "—" : `${rr.toFixed(2)} : 1`}
+          tone={rr === null ? "default" : rr >= 1 ? "up" : "warn"}
+          hint={avgWin !== null && avgLoss !== null ? `${gbp(avgWin)} vs ${gbp(avgLoss)}` : "no stop-loss, so measured on results"}
+        />
       </div>
-    </Tile>
-  );
-}
-
-/** Next high-impact event and whether entries are paused */
-export function EventTile({ index, className = "" }: { index: number; className?: string }) {
-  const events = useDashboard(15_000)?.marketEvents ?? [];
-  const next = events[0];
-  const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" });
-
-  return (
-    <Tile index={index} eyebrow="Event risk" title={next ? `${next.currency} · ${next.title}` : "No scheduled blackouts"} className={className}>
-      {next ? (
-        <div className="space-y-2 text-sm">
-          <p className="font-mono text-xs tabular-nums text-muted">
-            {fmt.format(new Date(next.starts_at))} – {fmt.format(new Date(next.ends_at))} UK
-          </p>
-          <span
-            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-              next.is_active ? "bg-down/15 text-down" : "bg-warn/10 text-warn"
-            }`}
-          >
-            {next.is_active ? "Entry block active" : "Scheduled · entries pause ±15 min"}
-          </span>
-        </div>
-      ) : (
-        <p className="text-sm text-muted">Entries are not paused for news.</p>
-      )}
     </Tile>
   );
 }

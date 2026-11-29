@@ -79,6 +79,13 @@ export async function GET() {
 
         AVG(realised_pl / NULLIF(risk_amount, 0)) AS expectancy,
 
+        COUNT(*) AS closed_trades,
+        AVG(realised_pl) AS avg_pl,
+        AVG(realised_pl) FILTER (WHERE realised_pl > 0) AS avg_win,
+        AVG(realised_pl) FILTER (WHERE realised_pl < 0) AS avg_loss,
+        -- Return on the money put into each position (entry × qty, GBP).
+        AVG(realised_pl / NULLIF(risk_amount, 0)) FILTER (WHERE sl IS NULL) * 100 AS avg_return_pct,
+
         SUM(CASE WHEN realised_pl > 0 THEN realised_pl END) /
         NULLIF(ABS(SUM(CASE WHEN realised_pl < 0 THEN realised_pl END)),0)
         AS profit_factor,
@@ -105,6 +112,11 @@ export async function GET() {
       expectancy: Number(m.expectancy ?? 0).toFixed(2),
       profitFactor: Number(m.profit_factor ?? 0).toFixed(2),
       halaalRatio: 100,
+      closedTrades: Number(m.closed_trades ?? 0),
+      avgPl: Number(m.avg_pl ?? 0),
+      avgWin: m.avg_win === null || m.avg_win === undefined ? null : Number(m.avg_win),
+      avgLoss: m.avg_loss === null || m.avg_loss === undefined ? null : Number(m.avg_loss),
+      avgReturnPct: m.avg_return_pct === null || m.avg_return_pct === undefined ? null : Number(m.avg_return_pct),
     };
 
     const pnlSummary = {

@@ -41,6 +41,11 @@ export type DashboardPayload = {
     expectancy?: number | string;
     profitFactor?: number | string;
     halaalRatio?: number | string;
+    closedTrades?: number;
+    avgPl?: number;
+    avgWin?: number | null;
+    avgLoss?: number | null;
+    avgReturnPct?: number | null;
   };
 
   openTrades?: OpenTrade[];
