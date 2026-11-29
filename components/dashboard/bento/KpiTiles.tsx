@@ -15,7 +15,11 @@ export function TodayTile({ index }: { index: number }) {
       <div className="grid grid-cols-2 gap-4">
         <Stat label="Status" value={allowed ? "Trading" : "Frozen"} tone={allowed ? "up" : "down"} hint={running ? "loop running" : "loop idle"} />
         <Stat label="Open" value={Number(engine?.openTrades ?? 0)} />
-        <Stat label="Trades today" value={Number(engine?.tradesToday ?? 0)} />
+        <Stat
+          label="Opened today"
+          value={Number(engine?.tradesToday ?? 0)}
+          hint={`${Number(engine?.closedToday ?? 0)} closed · cap ${Number(engine?.maxTradesPerDay ?? 25)}`}
+        />
         <Stat
           label="Loss budget used"
           value={`${lossUsed.toFixed(1)}%`}

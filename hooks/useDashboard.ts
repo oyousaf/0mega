@@ -25,6 +25,8 @@ export type DashboardPayload = {
     running?: boolean;
     openTrades?: number;
     tradesToday?: number;
+    closedToday?: number;
+    maxTradesPerDay?: number;
     pnlToday?: number;
     lastTick?: string;
     lossUsedPct?: number;

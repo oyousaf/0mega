@@ -157,9 +157,11 @@ export async function GET() {
 
       pool.query(
         `
-        SELECT COUNT(*)::int AS c
+        SELECT
+          COUNT(*) FILTER (WHERE opened_at >= $1)::int AS c,
+          COUNT(*) FILTER (WHERE is_closed AND closed_at >= $1)::int AS closed
         FROM paper_trades
-        WHERE opened_at >= $1
+        WHERE opened_at >= $1 OR closed_at >= $1
         `,
         [startToday],
       ),
@@ -174,6 +176,7 @@ export async function GET() {
     }));
 
     const tradesToday = Number(tradesTodayRes.rows?.[0]?.c ?? 0);
+    const closedToday = Number(tradesTodayRes.rows?.[0]?.closed ?? 0);
 
     /* ----------------------------------
        ACCOUNT BALANCE
@@ -194,6 +197,8 @@ export async function GET() {
         tradingAllowed: automationEnabled,
         openTrades: openTrades.length,
         tradesToday,
+        closedToday,
+        maxTradesPerDay: RISK_CONFIG.maxTradesPerDay,
         pnlToday: pnlSummary.daily,
         lossUsedPct: Math.min(
           100,
