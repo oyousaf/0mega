@@ -4,6 +4,7 @@ import type { OrderSide } from "@/lib/execution/types";
 import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
 import { convert } from "@/lib/marketData/fx";
+import { feeOnFill } from "@/lib/market/tradingCosts";
 
 function marketOf(symbol: string): "forex" | "equity" | "crypto" {
   const entry = getWhitelistEntry(symbol);
@@ -151,7 +152,14 @@ async function calculateRealisedPl(params: {
       ? params.exit - params.entry
       : params.entry - params.exit;
 
-  return cleanZero(await toGbp(params.symbol, priceMove * params.qty));
+  // Net of modelled fees on both fills (Trading 212 FX conversion,
+  // Binance taker fee); brokers don't report these per order.
+  const config = getSymbolConfig(params.symbol);
+  const fees = config
+    ? feeOnFill(config, params.entry * params.qty) + feeOnFill(config, params.exit * params.qty)
+    : 0;
+
+  return cleanZero(await toGbp(params.symbol, priceMove * params.qty - fees));
 }
 
 /* -------------------------------------------------

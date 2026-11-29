@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "ts-node scripts/migrate-db.ts",
-    "vapid": "ts-node scripts/generate-vapid.ts"
+    "vapid": "ts-node scripts/generate-vapid.ts",
+    "backtest": "tsx --env-file-if-exists=.env scripts/backtest.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -39,6 +40,7 @@
     "eslint-config-next": "^16.3.4",
     "tailwindcss": "^4",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
 }

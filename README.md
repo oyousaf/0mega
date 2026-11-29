@@ -92,6 +92,22 @@ Every symbol the engine trades must be configured, on the halal whitelist
 and enabled; anything else is dropped at start-up, and the guardrails
 reject it again at order time.
 
+### Costs and backtesting
+
+Entries are skipped when the stop is closer than 3× the round-trip cost
+(`OMEGA_MIN_STOP_COST_MULTIPLE`). Costs per side: 0.15% currency
+conversion for US shares bought from a GBP Trading 212 account
+(`OMEGA_EQUITY_FEE_BPS`) and 0.10% Binance taker fee
+(`OMEGA_CRYPTO_FEE_BPS`), plus the modelled spread. Realised P&L is booked
+net of these fees. Daily entry caps are per market (15 equity, 10 crypto;
+`OMEGA_MAX_TRADES_EQUITY`, `OMEGA_MAX_TRADES_CRYPTO`) so 24/7 crypto can't
+use up the stock allowance.
+
+`npm run backtest` replays historical 5-minute bars through the same entry
+decision (`lib/strategies/entryDecision.ts`), exit rule and risk gate the
+engine uses, with and without the cost filter. Options: `--days 730`,
+`--symbols NVDA,BTC`, `--usd-gbp 0.79`. Bars are cached in `data/backtest/`.
+
 ## 🔌 Execution Layer
 
 Market data and order execution are separate. Price loops read quotes and

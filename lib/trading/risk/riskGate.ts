@@ -26,6 +26,8 @@ type RiskResult =
 type Signal = {
   symbol: string;
   sl: number;
+  /** Market for the per-market daily trade cap */
+  market?: "equity" | "crypto";
 };
 
 /* -------------------------------------------------
@@ -95,6 +97,7 @@ export async function riskGate(
         WHERE
           (opened_at AT TIME ZONE 'UTC')::date =
           (NOW() AT TIME ZONE 'UTC')::date
+          AND ($3::text IS NULL OR market = $3)
       ),
 
       /* -----------------------------------------
@@ -139,6 +142,7 @@ export async function riskGate(
       [
         MAX_CONSECUTIVE_LOSSES,
         signal.symbol,
+        signal.market ?? null,
       ],
     );
 
@@ -176,7 +180,11 @@ export async function riskGate(
        GLOBAL TRADE LIMIT
     ------------------------------------------ */
 
-    if (tradesToday >= MAX_TRADES_PER_DAY) {
+    const tradeCap = signal.market
+      ? RISK_CONFIG.maxTradesPerDayByMarket[signal.market]
+      : MAX_TRADES_PER_DAY;
+
+    if (tradesToday >= tradeCap) {
       return {
         allowed: false,
         reason: "MAX_TRADES_PER_DAY",

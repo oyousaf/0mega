@@ -5,6 +5,12 @@ export const RISK_CONFIG = {
   riskPerTrade: 0.005,
   maxDailyLossPct: 0.03,
   maxTradesPerDay: 25,
+  // Each market gets its own share of the daily cap, so 24/7 crypto can't
+  // use it up before the US open.
+  maxTradesPerDayByMarket: {
+    equity: Number(process.env.OMEGA_MAX_TRADES_EQUITY) > 0 ? Number(process.env.OMEGA_MAX_TRADES_EQUITY) : 15,
+    crypto: Number(process.env.OMEGA_MAX_TRADES_CRYPTO) > 0 ? Number(process.env.OMEGA_MAX_TRADES_CRYPTO) : 10,
+  },
   maxConsecutiveLosses: 3,
   cooldownMinutes: 10,
 } as const;

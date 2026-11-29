@@ -1,15 +1,16 @@
 import { getPriceProvider } from "@/lib/prices/provider";
 import type { Candle } from "@/types/trade";
-import { runStructureCheck } from "@/lib/strategies/marketStructure";
+import {
+  entryWindowOpen,
+  evaluateEntry,
+  minRequiredCandles,
+} from "@/lib/strategies/entryDecision";
 import { riskGate } from "@/lib/trading/risk/riskGate";
 import { pool } from "@/lib/db";
 import { runExitWatcher } from "./exitWatcher";
 import { executeTradeIntent } from "@/lib/trading/automation/executionHelpers";
 import type { OrderSide } from "@/lib/execution/types";
-import {
-  estimateSpread,
-  executableEntryPrice,
-} from "@/lib/market/executionCosts";
+import { estimateSpread } from "@/lib/market/executionCosts";
 import {
   ACTIVE_SYMBOLS,
   SYMBOL_CONFIG,
@@ -17,7 +18,7 @@ import {
   type SymbolConfig,
 } from "@/lib/trading/config/symbolConfig";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
-import { SESSION_DEFS, getSessionStatus, zonedParts } from "@/lib/market/sessions";
+import { getSessionStatus } from "@/lib/market/sessions";
 import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
 import { getExecutionAdapter } from "@/lib/execution/router";
 import { fxRate } from "@/lib/marketData/fx";
@@ -33,8 +34,6 @@ ENGINE CONFIG
 
 const ENGINE = {
   testMode: String(process.env.OMEGA_TEST_MODE).toLowerCase() === "true",
-
-  spikeMultiplier: 3,
 
   paperAccountEquity: RISK_CONFIG.initialEquity,
 
@@ -160,49 +159,8 @@ function fetchBucket(ts: number) {
   return Math.floor(ts / intervalMs);
 }
 
-function avgAbsReturnPct(values: number[]) {
-  let sum = 0;
-  let count = 0;
-
-  for (let i = 1; i < values.length; i++) {
-    const a = values[i - 1];
-    const b = values[i];
-
-    if (a > 0 && Number.isFinite(a) && Number.isFinite(b)) {
-      sum += Math.abs(b - a) / a;
-      count++;
-    }
-  }
-
-  return count ? sum / count : 0;
-}
-
-function calculateEMA(values: number[], period: number) {
-  if (values.length < period) return null;
-
-  const k = 2 / (period + 1);
-  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
-
-  for (let i = period; i < values.length; i++) {
-    ema = values[i] * k + ema * (1 - k);
-  }
-
-  return ema;
-}
-
 function sessionOpen(config: SymbolConfig) {
   return getSessionStatus(config.session).open;
-}
-
-/** Inside the session and clear of the opening and closing auctions */
-function entryWindowOpen(config: SymbolConfig) {
-  if (!sessionOpen(config)) return false;
-  const def = SESSION_DEFS[config.session];
-  const p = zonedParts(Date.now(), def.timeZone);
-  const minutes = p.hour * 60 + p.minute;
-  const open = def.open[0] * 60 + def.open[1];
-  const close = def.close[0] * 60 + def.close[1];
-  return minutes - open >= config.skipOpenMinutes && close - minutes >= config.skipCloseMinutes;
 }
 
 /* ---------------------------------------
@@ -212,15 +170,6 @@ WEEKEND GUARD
 function isWeekend(): boolean {
   const day = new Date().getUTCDay();
   return day === 0 || day === 6;
-}
-
-function rangeBps(values: number[]) {
-  const last = values[values.length - 1];
-  return bpsOf(Math.max(...values) - Math.min(...values), last);
-}
-
-function newsSpike(values: number[], config: SymbolConfig) {
-  return rangeBps(values.slice(-config.newsLookback)) >= config.newsSpikeBps;
 }
 
 /**
@@ -294,18 +243,6 @@ async function activeEventBlackout(symbol: string) {
 
 function fmt(n: number, dp = 5) {
   return Number.isFinite(n) ? Number(n.toFixed(dp)) : n;
-}
-
-function minRequiredCandles(config: SymbolConfig) {
-  return Math.max(
-    config.emaPeriod + 1,
-    config.regimeWindow,
-    config.activationWindow,
-    config.volWindow,
-    config.rangeWindow,
-    config.newsLookback,
-    80,
-  );
 }
 
 function buildRuntime(): RuntimeMap {
@@ -591,15 +528,6 @@ async function processSymbolInner(
     return;
   }
 
-  if (!ENGINE.testMode && spread.bps > config.maxSpreadBps) {
-    console.log("[SKIP] spread too wide", {
-      SYMBOL: symbol,
-      spreadBps: fmt(spread.bps, 2),
-      maxSpreadBps: config.maxSpreadBps,
-    });
-    return;
-  }
-
   if (!ENGINE.testMode) {
     const event = await activeEventBlackout(symbol);
     if (event) {
@@ -613,179 +541,20 @@ async function processSymbolInner(
     }
   }
 
-  const closes = candles
-    .map((c) => Number(c.close))
-    .filter((v): v is number => Number.isFinite(v));
+  // Same pure decision the backtest runs (lib/strategies/entryDecision.ts).
+  const decision = evaluateEntry(config, candles, { testMode: ENGINE.testMode });
 
-  if (closes.length < requiredCandles) {
-    console.log("[SKIP] insufficient valid closes", {
-      SYMBOL: symbol,
-    });
+  if (!decision.ok) {
+    console.log(`[SKIP] ${decision.skip}`, { SYMBOL: symbol, ...decision.detail });
     return;
   }
 
-  if (!ENGINE.testMode) {
-    const activationRange = rangeBps(closes.slice(-config.activationWindow));
-
-    if (activationRange < config.minActivationRangeBps) {
-      console.log("[SKIP] activation range not active", {
-        SYMBOL: symbol,
-        activationRangeBps: fmt(activationRange, 2),
-        requiredBps: config.minActivationRangeBps,
-      });
-      return;
-    }
-
-    if (newsSpike(closes, config)) {
-      console.log("[SKIP] news spike", {
-        SYMBOL: symbol,
-      });
-      return;
-    }
-
-    const regimeVol = avgAbsReturnPct(closes.slice(-config.regimeWindow));
-
-    if (regimeVol < config.regimeMinPct) {
-      console.log("[SKIP] low volatility regime", {
-        SYMBOL: symbol,
-        regimeVol,
-        required: config.regimeMinPct,
-      });
-      return;
-    }
-
-    const vol = avgAbsReturnPct(closes.slice(-config.volWindow));
-
-    if (vol < config.minVolPct) {
-      console.log("[SKIP] short volatility too low", {
-        SYMBOL: symbol,
-        vol,
-        required: config.minVolPct,
-      });
-      return;
-    }
-
-    const prev = closes[closes.length - 2];
-    const last = closes[closes.length - 1];
-    const move = Math.abs(last - prev) / prev;
-
-    if (move > vol * ENGINE.spikeMultiplier) {
-      console.log("[SKIP] volatility spike", {
-        SYMBOL: symbol,
-        move,
-        threshold: vol * ENGINE.spikeMultiplier,
-      });
-      return;
-    }
-
-    const rangeValues = closes.slice(-config.rangeWindow);
-    const rangePct =
-      (Math.max(...rangeValues) - Math.min(...rangeValues)) /
-      Math.min(...rangeValues);
-
-    if (rangePct < config.minRangePct) {
-      console.log("[SKIP] tight consolidation", {
-        SYMBOL: symbol,
-        rangePct,
-        required: config.minRangePct,
-      });
-      return;
-    }
-  }
-
-  const emaNow = calculateEMA(closes, config.emaPeriod);
-  const emaPrev = calculateEMA(closes.slice(0, -1), config.emaPeriod);
-
-  if (!ENGINE.testMode && (!emaNow || !emaPrev)) {
-    console.log("[SKIP] ema unavailable", {
-      SYMBOL: symbol,
-    });
-    return;
-  }
-
-  const emaSlope = (emaNow ?? 0) - (emaPrev ?? 0);
-
-  let signal = await runStructureCheck({
-    symbol,
-    timeframe: config.timeframe,
-    candles,
-  });
-
-  if (ENGINE.testMode && !signal) {
-    const dist = price * 0.002;
-
-    signal = {
-      symbol,
-      direction: "BUY" as OrderSide,
-      sl: price - dist,
-      tp1: price + dist,
-      reason: "TEST_SIGNAL",
-    };
-
-    console.log("[TEST_MODE] forced signal", {
-      SYMBOL: symbol,
-    });
-  }
-
-  if (!signal) {
-    console.log("[SKIP] no structure signal", {
-      SYMBOL: symbol,
-    });
-    return;
-  }
-
-  if (signal.direction !== "BUY") {
-    console.log("[SKIP] short setup ignored (spot long only)", {
-      SYMBOL: symbol,
-      SIGNAL_REASON: signal.reason,
-    });
-    return;
-  }
-
-  if (!ENGINE.testMode && emaNow !== null) {
-    if (signal.direction === "BUY" && (price < emaNow || emaSlope <= 0)) {
-      console.log("[SKIP] buy trend filter", {
-        SYMBOL: symbol,
-        SIGNAL_REASON: signal.reason,
-      });
-      return;
-    }
-  }
-
-  const entry = executableEntryPrice({
-    midPrice: price,
-    side: signal.direction,
-    spreadBps: spread.bps,
-  });
-  const sl = Number(signal.sl);
-
-  if (!Number.isFinite(sl)) {
-    console.log("[SKIP] invalid stop loss", {
-      SYMBOL: symbol,
-    });
-    return;
-  }
-
-  const riskDist = signal.direction === "BUY" ? entry - sl : sl - entry;
-
-  if (!(riskDist > 0)) {
-    console.log("[SKIP] invalid risk distance", {
-      SYMBOL: symbol,
-      side: signal.direction,
-      entry: fmt(entry),
-      sl: fmt(sl),
-    });
-    return;
-  }
-
-  const tp1 =
-    signal.direction === "BUY"
-      ? entry + riskDist * config.rrTarget
-      : entry - riskDist * config.rrTarget;
+  const { entry, sl, tp1 } = decision;
+  const signal = { symbol, direction: "BUY" as OrderSide, sl, tp1, reason: decision.reason };
 
   const risk = ENGINE.testMode
     ? { allowed: true as const }
-    : await riskGate(signal);
+    : await riskGate({ symbol, sl, market: config.market });
 
   if (!risk.allowed) {
     console.log("[ENTRY_BLOCKED]", {
@@ -850,6 +619,7 @@ async function processSymbolInner(
         SHARES: lotSize,
         SIZE_LIMITED_BY: sizing.limitedBy,
         RISK_BPS: fmt(riskBps, 2),
+        COST_BPS: fmt(decision.costBps, 2),
         RR_TARGET: config.rrTarget,
       });
     } else {

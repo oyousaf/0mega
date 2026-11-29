@@ -1,8 +1,8 @@
 import { pool } from "@/lib/db";
 import { closeTrade } from "@/lib/trading/automation/executionHelpers";
 import type { Candle } from "@/types/trade";
+import { checkExit, type ExitResult } from "@/lib/strategies/exitRules";
 
-type ExitResult = "SL_HIT" | "TP_HIT" | null;
 
 type OpenTradeRow = {
   id: number;
@@ -94,34 +94,6 @@ export async function runExitWatcher(candle: Candle): Promise<boolean> {
 
     return closedAny;
   });
-}
-
-function checkExit(
-  trade: Pick<OpenTradeRow, "side" | "sl" | "tp1">,
-  high: number,
-  low: number,
-  halfSpread: number,
-): ExitResult {
-  const sl = Number(trade.sl);
-  const tp1 = trade.tp1 === null ? null : Number(trade.tp1);
-
-  if (!Number.isFinite(sl)) return null;
-  if (tp1 !== null && !Number.isFinite(tp1)) return null;
-
-  if (trade.side === "BUY") {
-    const executableHigh = high - halfSpread;
-    const executableLow = low - halfSpread;
-    // Conservative rule when both levels occur in one candle.
-    if (executableLow <= sl) return "SL_HIT";
-    if (tp1 !== null && executableHigh >= tp1) return "TP_HIT";
-  } else {
-    const executableHigh = high + halfSpread;
-    const executableLow = low + halfSpread;
-    if (executableHigh >= sl) return "SL_HIT";
-    if (tp1 !== null && executableLow <= tp1) return "TP_HIT";
-  }
-
-  return null;
 }
 
 function getExitPrice(
