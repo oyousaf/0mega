@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:migrate": "ts-node scripts/migrate-db.ts",
     "vapid": "ts-node scripts/generate-vapid.ts",
-    "backtest": "tsx --env-file-if-exists=.env scripts/backtest.ts"
+    "backtest": "tsx --env-file-if-exists=.env scripts/backtest.ts",
+    "research": "tsx --env-file-if-exists=.env scripts/research.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
