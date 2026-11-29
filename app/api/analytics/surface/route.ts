@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { enabledWhitelist } from "@/lib/compliance/halalWhitelist";
+import { enabledWhitelist } from "@/lib/compliance/halaalWhitelist";
 import { cachedHistory, warmHistory } from "@/lib/marketData/history";
 
 export const dynamic = "force-dynamic";

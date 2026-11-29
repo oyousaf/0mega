@@ -1,5 +1,5 @@
 import { dataPath, readJsonFile, writeJsonFile } from "@/lib/dataDir";
-import type { WhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import type { WhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 
 /**
  * EODHD daily bars for London and European listings.

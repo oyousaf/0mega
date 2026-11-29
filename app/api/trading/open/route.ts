@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { getQuote } from "@/lib/marketData/quotes";
 import { convert } from "@/lib/marketData/fx";
 

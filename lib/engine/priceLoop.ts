@@ -19,7 +19,7 @@ import {
 } from "@/lib/trading/config/symbolConfig";
 import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
 import { getSessionStatus } from "@/lib/market/sessions";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { getExecutionAdapter } from "@/lib/execution/router";
 import { fxRate } from "@/lib/marketData/fx";
 import { kronosShadow } from "@/lib/shadow/kronos";

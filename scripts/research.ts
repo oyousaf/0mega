@@ -1,6 +1,6 @@
 /**
  * Slow-strategy research on daily bars: textbook long-only strategies on
- * the halal whitelist, with realistic costs, judged against buy & hold and
+ * the halaal whitelist, with realistic costs, judged against buy & hold and
  * on a held-out period.
  *
  *   npm run research
@@ -12,7 +12,7 @@
  */
 
 import { writeFile } from "node:fs/promises";
-import { HALAL_WHITELIST } from "@/lib/compliance/halalWhitelist";
+import { HALAAL_WHITELIST } from "@/lib/compliance/halaalWhitelist";
 import { loadDaily } from "@/lib/research/dailyData";
 import {
   breakout55_20,
@@ -36,7 +36,7 @@ const split = Number(arg("split") ?? 0.6);
 const START = 10_000;
 const WARMUP = 260; // bars of history before the first decision
 
-const EQUITIES = HALAL_WHITELIST.filter((e) => e.region === "US" && e.enabled).map((e) => e.symbol);
+const EQUITIES = HALAAL_WHITELIST.filter((e) => e.region === "US" && e.enabled).map((e) => e.symbol);
 const CRYPTO = ["BTC", "ETH", "SOL"];
 
 type Book = {

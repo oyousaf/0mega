@@ -1,4 +1,4 @@
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { GuardedAdapter } from "./guardrails";
 import { PaperAdapter } from "./adapters/PaperAdapter";
 import { Trading212Adapter } from "./adapters/trading212/Trading212Adapter";
@@ -17,7 +17,7 @@ import { binanceConfigured } from "./adapters/binance/client";
  * Whitelisted spot crypto goes to Binance spot (testnet unless live is
  * explicitly confirmed) whenever Binance keys are present.
  *
- * Forex pairs always stay on the paper sandbox: no halal broker route
+ * Forex pairs always stay on the paper sandbox: no halaal broker route
  * exists for them.
  */
 

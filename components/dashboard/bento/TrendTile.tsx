@@ -85,7 +85,7 @@ function LegView({ leg }: { leg: TrendLeg }) {
 export default function TrendTile({ index, className = "" }: { index: number; className?: string }) {
   const { data, error } = usePolling<TrendPayload>("/api/strategy/trend", 60_000);
   const [legId, setLegId] = useState<string>("TREND_200");
-  const frame = { index, eyebrow: "Daily strategy · halal whitelist", title: "Trend 200", className };
+  const frame = { index, eyebrow: "Daily strategy · halaal whitelist", title: "Trend 200", className };
 
   if (!data) {
     return (

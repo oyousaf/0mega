@@ -8,7 +8,7 @@ import type {
   InstrumentStatus,
   OrderRequest,
 } from "@/lib/execution/types";
-import { HALAL_WHITELIST, getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { HALAAL_WHITELIST, getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import {
   binanceEnv,
   binanceRequest,
@@ -44,7 +44,7 @@ declare global {
 }
 
 function cryptoSymbols() {
-  return HALAL_WHITELIST.filter((e) => e.assetClass === "crypto").map((e) => e.symbol);
+  return HALAAL_WHITELIST.filter((e) => e.assetClass === "crypto").map((e) => e.symbol);
 }
 
 async function loadExchangeInfo() {

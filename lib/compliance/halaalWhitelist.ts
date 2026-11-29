@@ -1,5 +1,5 @@
 /**
- * Halal whitelist
+ * Halaal whitelist
  * -------------------------------------------------
  * The ONLY instruments the execution layer will route to a broker.
  * Anything not listed here (or listed with `enabled: false`) is rejected
@@ -99,7 +99,7 @@ function eu(symbol: string, name: string, isin: string, exchange: ExchangeMeta, 
    Whitelist
 -------------------------------------------------- */
 
-export const HALAL_WHITELIST: readonly WhitelistEntry[] = [
+export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   /* ---------- United States ---------- */
   us("NVDA", "NVIDIA", "US67066G1040", NASDAQ),
   us("AAPL", "Apple", "US0378331005", NASDAQ),
@@ -222,18 +222,18 @@ export const HALAL_WHITELIST: readonly WhitelistEntry[] = [
    Lookups
 -------------------------------------------------- */
 
-const BY_SYMBOL = new Map(HALAL_WHITELIST.map((e) => [e.symbol, e]));
+const BY_SYMBOL = new Map(HALAAL_WHITELIST.map((e) => [e.symbol, e]));
 
 export function getWhitelistEntry(symbol: string): WhitelistEntry | null {
   return BY_SYMBOL.get(symbol.trim().toUpperCase()) ?? null;
 }
 
 export function enabledWhitelist(): WhitelistEntry[] {
-  return HALAL_WHITELIST.filter((e) => e.enabled);
+  return HALAAL_WHITELIST.filter((e) => e.enabled);
 }
 
 export function whitelistByIsin(isin: string): WhitelistEntry[] {
-  return HALAL_WHITELIST.filter(
+  return HALAAL_WHITELIST.filter(
     (e) => e.isin === isin || e.fallbackIsins?.includes(isin),
   );
 }

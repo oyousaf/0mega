@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { dataPath } from "@/lib/dataDir";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import {
   t212Configured,
   t212Request,
@@ -18,7 +18,7 @@ import { resolveTicker } from "@/lib/execution/adapters/trading212/instrumentRes
  * charity, so the year-end total is ready without manual bookkeeping.
  *
  *   Default percentage   OMEGA_PURIFICATION_PCT (default 5)
- *   Per-instrument       purificationPct in halalWhitelist.ts
+ *   Per-instrument       purificationPct in halaalWhitelist.ts
  *   Interest payments    always 100% (riba is purified in full)
  *   CSV location         OMEGA_PURIFICATION_CSV or data/purification/dividends.csv
  *

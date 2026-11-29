@@ -1,7 +1,7 @@
 import { getCryptoProvider } from "./crypto";
 import { getForexProvider } from "./forex";
 import { getUsEquityProvider } from "./usEquities";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 
 export type Timeframe = "1m" | "5m" | "15m";
 

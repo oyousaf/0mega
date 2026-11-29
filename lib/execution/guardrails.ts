@@ -1,7 +1,7 @@
 import {
   getWhitelistEntry,
   type WhitelistEntry,
-} from "@/lib/compliance/halalWhitelist";
+} from "@/lib/compliance/halaalWhitelist";
 import { isSessionOpen } from "@/lib/market/sessions";
 import { convert } from "@/lib/marketData/fx";
 import { resolveSymbol } from "@/lib/execution/adapters/trading212/instrumentResolver";
@@ -15,7 +15,7 @@ import type {
  * Strict 1x spot guardrails
  * -------------------------------------------------
  * Wraps any adapter. Every order must pass, in order:
- *   1. Whitelist        on halalWhitelist.ts and enabled
+ *   1. Whitelist        on halaalWhitelist.ts and enabled
  *   2. No leverage      leverage undefined or 1, adapter reports no leverage
  *   3. Asset support    adapter supports the asset class
  *   4. Session          regular session open (T212 schedule, else clock)

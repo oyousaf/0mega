@@ -2,7 +2,7 @@ import { pool } from "@/lib/db";
 import { getExecutionAdapter } from "@/lib/execution/router";
 import type { OrderSide } from "@/lib/execution/types";
 import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { convert } from "@/lib/marketData/fx";
 import { lineFeeBps } from "@/lib/market/tradingCosts";
 

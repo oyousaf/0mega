@@ -1,9 +1,9 @@
 import type { SessionId } from "@/lib/market/sessions";
-import { cryptoEnabled, getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { cryptoEnabled, getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 
 /**
- * Instruments the strategy engine trades. Halal spot only: every symbol
- * here must be an enabled entry in the halal whitelist (anything else is
+ * Instruments the strategy engine trades. Halaal spot only: every symbol
+ * here must be an enabled entry in the halaal whitelist (anything else is
  * dropped at start-up and rejected again by the guardrails), traded
  * long-only with no leverage. Forex and spot-gold CFDs were removed in November 2026
  * (leveraged, swap-bearing and not settled hand to hand, so they fail

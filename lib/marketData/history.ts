@@ -1,4 +1,4 @@
-import type { WhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import type { WhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { dataPath, readJsonFile, writeJsonFile } from "@/lib/dataDir";
 import { tryAcquireTwelveData } from "./twelveData";
 

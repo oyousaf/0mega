@@ -69,7 +69,7 @@ requests stay local.
 ## 📈 What the engine trades
 
 **Current mode (from 30 November 2026): Trend 200, daily, US whitelist.**
-Every enabled US stock on the halal whitelist is held while its last close
+Every enabled US stock on the halaal whitelist is held while its last close
 is above its 200-day average and sold when it closes below
 (`lib/strategies/trend200.ts`). It runs once per New York trading day at
 09:40 (14:40 UK in winter) through Trading 212, each position sized at
@@ -97,7 +97,7 @@ be sold, never bought.
 
 ### 5-minute strategy (retired from trading)
 
-Halal spot equities and spot crypto, long only, no leverage. Forex and spot-gold CFDs
+Halaal spot equities and spot crypto, long only, no leverage. Forex and spot-gold CFDs
 were dropped in November 2026: as retail brokers offer them (leveraged,
 overnight swap interest, no hand-to-hand settlement) they fail AAOIFI
 Shari'ah Standard No. 1.
@@ -117,7 +117,7 @@ Shari'ah Standard No. 1.
   AAOIFI has no standard for it, so turning it on records that you've
   taken a ruling. Positions are capped at 15% of equity.
 
-Every symbol the engine trades must be configured, on the halal whitelist
+Every symbol the engine trades must be configured, on the halaal whitelist
 and enabled; anything else is dropped at start-up, and the guardrails
 reject it again at order time.
 
@@ -157,7 +157,7 @@ engine ─▶ executionHelpers ─▶ router ─▶ GuardedAdapter ─▶ PaperA
   with HTTP Basic auth, a per-endpoint queue driven by the
   `x-ratelimit-*` headers, and an instrument resolver that maps whitelist
   ISINs to exact Trading 212 tickers from `/equity/metadata/instruments`.
-- **Whitelist** (`lib/compliance/halalWhitelist.ts`): AAOIFI-screened US, UK,
+- **Whitelist** (`lib/compliance/halaalWhitelist.ts`): AAOIFI-screened US, UK,
   EU equities, Islamic ETFs and physically backed gold ETCs (SGLN, IGLN).
   Spot crypto entries stay disabled until a spot crypto adapter exists.
 - **Purification** (`lib/compliance/purification.ts`): dividends are pulled

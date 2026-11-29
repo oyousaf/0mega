@@ -6,7 +6,7 @@
  * rate-limited broker API can't stall price loops.
  */
 
-import type { AssetClass } from "@/lib/compliance/halalWhitelist";
+import type { AssetClass } from "@/lib/compliance/halaalWhitelist";
 
 export type OrderSide = "BUY" | "SELL";
 

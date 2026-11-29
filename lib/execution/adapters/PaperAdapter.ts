@@ -9,7 +9,7 @@ import type {
   ExecutionResult,
   OrderRequest,
 } from "@/lib/execution/types";
-import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { convert } from "@/lib/marketData/fx";
 
 const PAPER_CURRENCY = "GBP";

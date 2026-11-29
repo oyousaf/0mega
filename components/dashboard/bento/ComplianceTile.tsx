@@ -36,7 +36,7 @@ export default function ComplianceTile({ index }: { index: number }) {
 
   if (!data) {
     return (
-      <Tile index={index} eyebrow="Shariah" title="Halal compliance & purification" className="lg:col-span-7">
+      <Tile index={index} eyebrow="Shariah" title="Halaal compliance & purification" className="lg:col-span-7">
         <p className="text-sm text-muted">{error ? `Unavailable · ${error}` : "Loading…"}</p>
       </Tile>
     );
@@ -49,7 +49,7 @@ export default function ComplianceTile({ index }: { index: number }) {
     <Tile
       index={index}
       eyebrow={screening.standard}
-      title="Halal compliance & purification"
+      title="Halaal compliance & purification"
       className="lg:col-span-7"
       actions={
         screening.overdue ? (

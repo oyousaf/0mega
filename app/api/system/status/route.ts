@@ -7,7 +7,7 @@ import {
 import { resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
 import { binanceAdapter, brokerMode, primaryAdapter } from "@/lib/execution/router";
 import { binanceWeight } from "@/lib/execution/adapters/binance/client";
-import { cryptoEnabled } from "@/lib/compliance/halalWhitelist";
+import { cryptoEnabled } from "@/lib/compliance/halaalWhitelist";
 import { twelveDataUsage } from "@/lib/marketData/twelveData";
 import { forexSandboxEnabled } from "@/lib/execution/guardrails";
 

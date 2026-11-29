@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import {
-  HALAL_WHITELIST,
+  HALAAL_WHITELIST,
   REGIONS,
   SCREENING,
-} from "@/lib/compliance/halalWhitelist";
+} from "@/lib/compliance/halaalWhitelist";
 import { purificationSummary } from "@/lib/compliance/purification";
 import { guardActivity } from "@/lib/execution/guardrails";
 import { resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
@@ -15,7 +15,7 @@ export async function GET() {
   const unresolved = new Set(resolver.unresolved.map((u) => u.symbol));
 
   const regions = REGIONS.map((region) => {
-    const entries = HALAL_WHITELIST.filter((e) => e.region === region);
+    const entries = HALAAL_WHITELIST.filter((e) => e.region === region);
     return {
       region,
       total: entries.length,
@@ -32,8 +32,8 @@ export async function GET() {
       overdue: Date.now() > new Date(SCREENING.reviewDue).getTime(),
     },
     whitelist: {
-      total: HALAL_WHITELIST.length,
-      enabled: HALAL_WHITELIST.filter((e) => e.enabled).length,
+      total: HALAAL_WHITELIST.length,
+      enabled: HALAAL_WHITELIST.filter((e) => e.enabled).length,
       regions,
       resolverReady: resolver.fetchedAt !== null,
     },

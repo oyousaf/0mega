@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { HALAL_WHITELIST, type WhitelistEntry } from "@/lib/compliance/halalWhitelist";
+import { HALAAL_WHITELIST, type WhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { zonedParts, zonedTimeToUtc, isSessionOpen, type SessionId } from "@/lib/market/sessions";
 import { primaryAdapter } from "@/lib/execution/router";
 import { resolveSymbol, resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
@@ -9,7 +9,7 @@ import { cachedHistory, eodhdConfigured, eodhdTicker, eodhdUsage, refreshHistory
 import { closeTrade, executeTradeIntent } from "@/lib/trading/automation/executionHelpers";
 
 /**
- * Trend 200 (daily, long-only, halal whitelist)
+ * Trend 200 (daily, long-only, halaal whitelist)
  * -------------------------------------------------
  * Hold each whitelisted stock or ETF while its last close is above its
  * 200-day average; sell when it closes below. Decided on the previous
@@ -127,7 +127,7 @@ const US_LEG: Leg = {
   lastEntry: { hour: 15, minute: 30 },
   probe: "AAPL",
   enabled: () => process.env.OMEGA_DAILY_TREND?.trim().toLowerCase() !== "false",
-  universe: () => HALAL_WHITELIST.filter((e) => e.region === "US" && e.enabled && e.assetClass === "equity"),
+  universe: () => HALAAL_WHITELIST.filter((e) => e.region === "US" && e.enabled && e.assetClass === "equity"),
   closes: alpacaDailyCloses,
   referencePrice: async (entry, lastClose) => {
     try {
@@ -152,7 +152,7 @@ const EU_EXCLUDE = new Set(["IGLN", "NVO", "ROG", "ISUS", "ISWD"]);
 
 function euUniverse() {
   const resolverReady = resolverStatus().resolved > 0;
-  return HALAL_WHITELIST.filter(
+  return HALAAL_WHITELIST.filter(
     (e) =>
       ["UK", "EU", "GOLD"].includes(e.region) &&
       e.enabled &&

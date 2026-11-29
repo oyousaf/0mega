@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getWhitelistEntry, REGIONS } from "@/lib/compliance/halalWhitelist";
+import { getWhitelistEntry, REGIONS } from "@/lib/compliance/halaalWhitelist";
 import { primaryAdapter } from "@/lib/execution/router";
 import { convert } from "@/lib/marketData/fx";
 

@@ -1,7 +1,7 @@
 import {
-  HALAL_WHITELIST,
+  HALAAL_WHITELIST,
   type WhitelistEntry,
-} from "@/lib/compliance/halalWhitelist";
+} from "@/lib/compliance/halaalWhitelist";
 import { dataPath, readJsonFile, writeJsonFile } from "@/lib/dataDir";
 import {
   t212Configured,
@@ -110,7 +110,7 @@ function buildIndex(instruments: T212Instrument[], exchanges: T212Exchange[]) {
   const unresolved: UnresolvedInstrument[] = [];
   const claimed = new Set<string>();
 
-  for (const entry of HALAL_WHITELIST) {
+  for (const entry of HALAAL_WHITELIST) {
     if (!entry.enabled) {
       unresolved.push({ symbol: entry.symbol, isin: entry.isin, reason: "DISABLED" });
       continue;
