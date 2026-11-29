@@ -77,6 +77,17 @@ account value / universe size, with no stops and no leverage. Runs are
 logged in `strategy_runs` (one per day, failed runs retried up to three
 times). `OMEGA_DAILY_TREND=false` stops it.
 
+A second leg runs the same rule on 18 London and European lines (UK
+stocks, SGLN gold, Xetra, Euronext Paris/Amsterdam and SIX) at 08:10 UK,
+with daily closes from EODHD (`EODHD_API_KEY`). The free tier allows 20
+calls a day and a year of history, so closes are cached in `data/eodhd/`,
+topped up at 22:30 UK each weekday (one call per line that's behind), and
+calls are counted against a hard daily budget (`EODHD_DAILY_CALLS`). This
+leg has not been backtested (a year of data isn't enough).
+`OMEGA_DAILY_TREND_EU=false` stops it. Both legs share the account: each
+position is account value / 49. UK share purchases are booked with 0.5%
+stamp duty; EUR and CHF lines with 0.15% FX each way.
+
 The 5-minute strategy described below no longer opens trades
 (`OMEGA_INTRADAY_ENTRIES=true` re-enables it): its backtest lost money
 before and after costs. Its loop still runs for Kronos shadow forecasts.

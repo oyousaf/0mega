@@ -40,3 +40,23 @@ export function minStopCostMultiple() {
 export function feeOnFill(config: Pick<SymbolConfig, "market">, notional: number) {
   return (Math.abs(notional) * feeBpsPerSide(config)) / 10_000;
 }
+
+/**
+ * Fee per fill for a specific whitelist line, in bps of notional:
+ * - UK shares bought on the LSE: 0.5% stamp duty on purchases, no FX fee
+ *   (GBP account). UK-listed ETFs/ETCs pay no stamp duty.
+ * - Lines in any other currency (USD, EUR, CHF…): Trading 212's 0.15% FX
+ *   conversion on each buy and sell.
+ * - Spot crypto: the Binance taker fee.
+ */
+export function lineFeeBps(
+  entry: { assetClass: string; exchange: { currency: string } },
+  side: "BUY" | "SELL",
+) {
+  if (entry.assetClass === "crypto") return envBps("OMEGA_CRYPTO_FEE_BPS", 10);
+  const currency = entry.exchange.currency;
+  if (currency === "GBX" || currency === "GBP") {
+    return side === "BUY" && entry.assetClass === "equity" ? envBps("OMEGA_UK_STAMP_DUTY_BPS", 50) : 0;
+  }
+  return envBps("OMEGA_EQUITY_FEE_BPS", 15);
+}

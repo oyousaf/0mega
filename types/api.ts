@@ -129,32 +129,48 @@ export type KronosPayload =
       }[];
     };
 
-export type TrendPayload = {
-  strategy: string;
-  asOf: string;
+export type TrendRun = {
+  run_date: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  summary: {
+    above?: number;
+    stale?: string[];
+    exits?: { symbol: string; ok: boolean; error?: string }[];
+    entries?: { symbol: string; ok: boolean; error?: string }[];
+    error?: string;
+  } | null;
+};
+
+export type TrendLeg = {
+  id: string;
+  label: string;
+  enabled: boolean;
+  scheduled: boolean;
+  lastError: string | null;
+  nextRunAt: number | null;
   universe: number;
+  totalSlots: number;
+  asOf: string;
+  missing: string[];
   rows: {
     symbol: string;
     close: number;
     sma200: number;
     distancePct: number;
     above: boolean;
+    asOf: string;
+    currency: string;
     held: boolean;
     qty: number | null;
     entryPrice: number | null;
     openedAt: string | null;
   }[];
-  scheduler: { scheduled: boolean; lastError: string | null; nextRunAt: number | null };
-  runs: {
-    run_date: string;
-    status: string;
-    started_at: string;
-    finished_at: string | null;
-    summary: {
-      above?: number;
-      exits?: { symbol: string; ok: boolean; error?: string }[];
-      entries?: { symbol: string; ok: boolean; error?: string }[];
-      error?: string;
-    } | null;
-  }[];
+  runs: TrendRun[];
+};
+
+export type TrendPayload = {
+  legs: TrendLeg[];
+  eodhd: { day: string; calls: number; budget: number; remaining: number } | null;
 };

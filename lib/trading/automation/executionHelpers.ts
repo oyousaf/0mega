@@ -4,7 +4,7 @@ import type { OrderSide } from "@/lib/execution/types";
 import { getSymbolConfig } from "@/lib/trading/config/symbolConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halalWhitelist";
 import { convert } from "@/lib/marketData/fx";
-import { feeOnFill } from "@/lib/market/tradingCosts";
+import { lineFeeBps } from "@/lib/market/tradingCosts";
 
 function marketOf(symbol: string): "forex" | "equity" | "crypto" {
   const entry = getWhitelistEntry(symbol);
@@ -152,13 +152,15 @@ async function calculateRealisedPl(params: {
       ? params.exit - params.entry
       : params.entry - params.exit;
 
-  // Net of modelled fees on both fills (Trading 212 FX conversion,
-  // Binance taker fee); brokers don't report these per order.
-  const market = marketOf(params.symbol);
-  const fees =
-    market === "forex"
-      ? 0
-      : feeOnFill({ market }, params.entry * params.qty) + feeOnFill({ market }, params.exit * params.qty);
+  // Net of modelled fees on both fills (UK stamp duty, Trading 212 FX
+  // conversion, Binance taker fee); brokers don't report these per order.
+  const entryLine = getWhitelistEntry(params.symbol);
+  const openSide = params.side;
+  const closeSide = params.side === "BUY" ? "SELL" : "BUY";
+  const fees = entryLine
+    ? (params.entry * params.qty * lineFeeBps(entryLine, openSide)) / 10_000 +
+      (params.exit * params.qty * lineFeeBps(entryLine, closeSide)) / 10_000
+    : 0;
 
   return cleanZero(await toGbp(params.symbol, priceMove * params.qty - fees));
 }
