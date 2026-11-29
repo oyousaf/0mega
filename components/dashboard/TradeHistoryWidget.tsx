@@ -155,6 +155,11 @@ UI
           className="trade-history-scroll"
           style={{ maxHeight: 520, paddingRight: 6 }}
         >
+          {items.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted">
+              No closed trades yet. Open positions show under Open trades until they exit.
+            </p>
+          )}
           {items.map((t, index) => {
             const tradeId = Number(t.trade_id ?? t.id ?? index);
             const isOpen = openRow === tradeId;

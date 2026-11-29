@@ -36,7 +36,14 @@ async function getMarkPrice(symbol: string): Promise<number | null> {
   // there is the US ADR in USD, not the LSE/Euronext line held here.
   if (entry && entry.region !== "US") return null;
 
-  const asset = entry ? "stock" : /^[A-Z]{6}$/.test(symbol) ? "forex" : "crypto";
+  const asset =
+    entry?.assetClass === "crypto"
+      ? "crypto"
+      : entry
+        ? "stock"
+        : /^[A-Z]{6}$/.test(symbol)
+          ? "forex"
+          : "crypto";
 
   try {
     return (await getQuote(symbol, asset)).price;

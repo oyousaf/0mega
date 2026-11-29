@@ -79,7 +79,7 @@ export default function DashboardClient() {
           </Tile>
         </div>
 
-        <Tile index={14} eyebrow="Ledger" title="Trade history" className="lg:col-span-12">
+        <Tile index={14} eyebrow="Ledger" title="Closed trades" className="lg:col-span-12">
           <TradeHistoryWidget />
         </Tile>
       </main>
