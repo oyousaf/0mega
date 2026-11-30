@@ -131,7 +131,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("ISRG", "Intuitive Surgical", "US46120E6023", NASDAQ),
   us("DHR", "Danaher", "US2358511028", NYSE),
   us("MDT", "Medtronic", "IE00BTN1Y115", NYSE),
-  us("REGN", "Regeneron Pharmaceuticals", "US75886F1075", NASDAQ),
+  // Interest income was 5.0% of revenue on 30 Nov 2026 (limit 5%).
+  us("REGN", "Regeneron Pharmaceuticals", "US75886F1075", NASDAQ, { enabled: false, disabledReason: "AAOIFI_INTEREST_RATIO" }),
   // Card networks that carry interest-bearing credit.
   us("V", "Visa", "US92826C8394", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("MA", "Mastercard", "US57636Q1040", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
