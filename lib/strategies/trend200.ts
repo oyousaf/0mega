@@ -326,6 +326,16 @@ export async function runTrendDay(id: LegId, opts: { force?: boolean } = {}) {
     entries: [] as { symbol: string; qty: number; ok: boolean; error?: string }[],
   };
 
+  // A retry only sees what is still to do; keep what earlier attempts
+  // today already bought or sold so the run summary covers the whole day.
+  const prior = await pool.query<{ summary: Partial<typeof summary> | null }>(
+    `SELECT summary FROM strategy_runs WHERE strategy = $1 AND run_date = $2`,
+    [id, date],
+  );
+  const done = prior.rows[0]?.summary;
+  summary.exits.push(...(done?.exits ?? []).filter((x) => x.ok));
+  summary.entries.push(...(done?.entries ?? []).filter((x) => x.ok));
+
   try {
     const state = await computeTrendState(id, true);
     const needThrough = previousWeekday(date);

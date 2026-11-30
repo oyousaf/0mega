@@ -70,6 +70,13 @@ const buckets: Map<string, Bucket> = (globalThis.__OMEGA_T212_BUCKETS__ ??= new 
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Margin after the advertised reset. x-ratelimit-reset is whole seconds on
+ * Trading 212's clock, so firing a few ms after it can still land inside
+ * the window.
+ */
+const RESET_MARGIN_MS = 300;
+
 /** "/equity/orders/123" → "GET /equity/orders/{id}" */
 export function bucketKey(method: string, path: string) {
   const clean = path.split("?")[0].replace(/\/\d+$/, "/{id}");
@@ -137,7 +144,7 @@ async function waitForCapacity(b: Bucket) {
   if (b.remaining > 0) return;
 
   const resetAt = b.resetAt > now ? b.resetAt : now + b.periodSec * 1000;
-  const waitMs = resetAt - now + 25;
+  const waitMs = resetAt - now + RESET_MARGIN_MS;
 
   b.waits++;
   b.waitedMs += waitMs;
@@ -185,9 +192,12 @@ export function scheduleRequest(
         b.throttled429++;
         b.last429At = Date.now();
         b.remaining = 0;
-        if (!headersHadReset(res.headers)) {
-          b.resetAt = Date.now() + b.periodSec * 1000;
-        }
+        // Never retry straight away. On 30 November the advertised reset
+        // was already in the past by our clock, so all six retries fired
+        // within milliseconds and the run gave up. Wait at least a growing
+        // share of the period whatever the header says.
+        const floor = Date.now() + Math.min(b.periodSec * 1000, 500 * (attempt + 1)) + RESET_MARGIN_MS;
+        b.resetAt = headersHadReset(res.headers) ? Math.max(b.resetAt, floor) : Date.now() + b.periodSec * 1000;
 
         if (attempt >= maxRetries) throw new RateLimitedError(key);
       }
