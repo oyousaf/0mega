@@ -110,7 +110,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("TSM", "Taiwan Semiconductor (ADR)", "US8740391003", NYSE),
   us("QCOM", "Qualcomm", "US7475251036", NASDAQ),
   us("TXN", "Texas Instruments", "US8825081040", NASDAQ),
-  us("INTU", "Intuit", "US4612021034", NASDAQ),
+  // Credit Karma earns referral fees on loans and credit cards.
+  us("INTU", "Intuit", "US4612021034", NASDAQ, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("ADBE", "Adobe", "US00724F1012", NASDAQ),
   us("CRM", "Salesforce", "US79466L3024", NYSE),
   // Interest-bearing debt was 37.5% of market cap on 30 Nov 2026 (limit 30%).
@@ -125,13 +126,16 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("ABBV", "AbbVie", "US00287Y1091", NYSE),
   us("TMO", "Thermo Fisher Scientific", "US8835561023", NYSE),
   us("ISRG", "Intuitive Surgical", "US46120E6023", NASDAQ),
-  us("V", "Visa", "US92826C8394", NYSE),
-  us("MA", "Mastercard", "US57636Q1040", NYSE),
+  // Card networks that carry interest-bearing credit.
+  us("V", "Visa", "US92826C8394", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
+  us("MA", "Mastercard", "US57636Q1040", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("HD", "Home Depot", "US4370761029", NYSE),
   us("PG", "Procter & Gamble", "US7427181091", NYSE),
-  us("COST", "Costco", "US22160K1051", NASDAQ),
+  // Sells alcohol, tobacco and pork.
+  us("COST", "Costco", "US22160K1051", NASDAQ, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("NKE", "Nike", "US6541061031", NYSE),
-  us("CAT", "Caterpillar", "US1491231015", NYSE),
+  // Cat Financial lends to customers at interest.
+  us("CAT", "Caterpillar", "US1491231015", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("UNP", "Union Pacific", "US9078181081", NYSE),
   us("LIN", "Linde", "IE000S9YS762", NASDAQ),
 
@@ -140,7 +144,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   uk("GSK", "GSK", "GB00BN7SWP63"),
   uk("HLN", "Haleon", "GB00BMX86B70"),
   uk("REL", "RELX", "GB00B2B0DG97"),
-  uk("EXPN", "Experian", "GB00B19NLV48"),
+  // Credit scoring for lenders.
+  uk("EXPN", "Experian", "GB00B19NLV48", { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   uk("ANTO", "Antofagasta", "GB0000456144"),
   uk("RIO", "Rio Tinto", "GB0007188757"),
   uk("SGE", "Sage Group", "GB00B8C3BL03"),
@@ -161,7 +166,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
     fallbackIsins: ["US6701002056"],
   }),
   eu("SAP", "SAP", "DE0007164600", XETRA),
-  eu("SIE", "Siemens", "DE0007236101", XETRA),
+  // Siemens Financial Services lends at interest.
+  eu("SIE", "Siemens", "DE0007236101", XETRA, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   eu("IFX", "Infineon Technologies", "DE0006231004", XETRA),
   eu("SU", "Schneider Electric", "FR0000121972", PAR),
   eu("OR", "L'Oréal", "FR0000120321", PAR),
