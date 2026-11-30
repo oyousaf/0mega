@@ -56,8 +56,8 @@ export type WhitelistEntry = {
 
 export const SCREENING = {
   standard: "AAOIFI Shari'ah Standard No. 21",
-  source: "User-supplied screen",
-  lastReviewed: "2026-11-27",
+  source: "User-supplied screen; AAOIFI ratios re-checked from filings",
+  lastReviewed: "2026-11-30",
   reviewDue: "2027-02-27",
 } as const;
 
@@ -83,8 +83,8 @@ export function cryptoEnabled() {
 const EQ = ["STOCK"];
 const FUND = ["ETF"];
 
-function us(symbol: string, name: string, isin: string, exchange: ExchangeMeta): WhitelistEntry {
-  return { symbol, name, isin, region: "US", assetClass: "equity", exchange, session: "US", brokerTypes: EQ, enabled: true };
+function us(symbol: string, name: string, isin: string, exchange: ExchangeMeta, opts: Partial<WhitelistEntry> = {}): WhitelistEntry {
+  return { symbol, name, isin, region: "US", assetClass: "equity", exchange, session: "US", brokerTypes: EQ, enabled: true, ...opts };
 }
 
 function uk(symbol: string, name: string, isin: string, opts: Partial<WhitelistEntry> = {}): WhitelistEntry {
@@ -113,7 +113,9 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("INTU", "Intuit", "US4612021034", NASDAQ),
   us("ADBE", "Adobe", "US00724F1012", NASDAQ),
   us("CRM", "Salesforce", "US79466L3024", NYSE),
-  us("ORCL", "Oracle", "US68389X1054", NYSE),
+  // Interest-bearing debt was 37.5% of market cap on 30 Nov 2026 (limit 30%).
+  // Sell-only until a re-screen passes.
+  us("ORCL", "Oracle", "US68389X1054", NYSE, { enabled: false, disabledReason: "AAOIFI_DEBT_RATIO" }),
   us("NOW", "ServiceNow", "US81762P1021", NYSE),
   us("CSCO", "Cisco Systems", "US17275R1023", NASDAQ),
   us("ANET", "Arista Networks", "US0404132054", NYSE),
