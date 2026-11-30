@@ -14,6 +14,7 @@ export type SystemStatus = {
       remaining: number;
       resetInMs: number;
       queued: number;
+      oldestWaitMs?: number;
       requests: number;
       throttled429: number;
     }[];

@@ -25,7 +25,7 @@ function useNow(stepMs = 30_000) {
 
 const HEALTH = {
   healthy: { label: "API healthy", dot: "bg-up", text: "text-up" },
-  busy: { label: "API queueing", dot: "bg-warn", text: "text-warn" },
+  busy: { label: "API stuck", dot: "bg-warn", text: "text-warn" },
   throttled: { label: "API throttled", dot: "bg-down", text: "text-down" },
 } as const;
 
@@ -104,7 +104,12 @@ export default function StatusPills() {
       <li
         className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-white/3 px-3 text-xs"
         title={
-          tightest
+          data.rateLimit.health === "busy"
+            ? t212
+                .filter((b) => (b.oldestWaitMs ?? 0) > 0)
+                .map((b) => `${b.key}: waiting ${Math.round((b.oldestWaitMs ?? 0) / 1000)}s, ${b.queued} queued`)
+                .join(" · ")
+            : tightest
             ? `Tightest bucket ${tightest.key}: ${tightest.remaining}/${tightest.limit} per ${tightest.periodSec}s`
             : "No Trading 212 requests yet"
         }

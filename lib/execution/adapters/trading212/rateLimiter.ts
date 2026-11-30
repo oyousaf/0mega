@@ -38,6 +38,8 @@ type Bucket = {
   resetAt: number;
   tail: Promise<unknown>;
   queued: number;
+  /** When each request still waiting to be answered joined the queue */
+  waitingSince: number[];
   requests: number;
   waits: number;
   waitedMs: number;
@@ -53,6 +55,8 @@ export type BucketSnapshot = {
   remaining: number;
   resetInMs: number;
   queued: number;
+  /** How long the oldest unanswered request has been waiting */
+  oldestWaitMs: number;
   requests: number;
   waits: number;
   throttled429: number;
@@ -95,6 +99,7 @@ function getBucket(key: string): Bucket {
       resetAt: 0,
       tail: Promise.resolve(),
       queued: 0,
+      waitingSince: [],
       requests: 0,
       waits: 0,
       waitedMs: 0,
@@ -171,6 +176,8 @@ export function scheduleRequest(
 ): Promise<Response> {
   const b = getBucket(key);
   b.queued++;
+  const joinedAt = Date.now();
+  b.waitingSince.push(joinedAt);
 
   const run = async (): Promise<Response> => {
     try {
@@ -203,6 +210,8 @@ export function scheduleRequest(
       }
     } finally {
       b.queued--;
+      const i = b.waitingSince.indexOf(joinedAt);
+      if (i >= 0) b.waitingSince.splice(i, 1);
     }
   };
 
@@ -223,6 +232,7 @@ export function rateLimitSnapshot(now = Date.now()): BucketSnapshot[] {
     remaining: now >= b.resetAt ? b.limit : b.remaining,
     resetInMs: Math.max(0, b.resetAt - now),
     queued: b.queued,
+    oldestWaitMs: b.waitingSince.length ? now - Math.min(...b.waitingSince) : 0,
     requests: b.requests,
     waits: b.waits,
     throttled429: b.throttled429,
@@ -230,13 +240,19 @@ export function rateLimitSnapshot(now = Date.now()): BucketSnapshot[] {
   }));
 }
 
-/** "healthy" | "busy" (queueing/waiting) | "throttled" (429 in last 5 min) */
+/**
+ * "healthy" | "busy" | "throttled" (429 in the last 5 min).
+ *
+ * Busy means a request is stuck: it has waited longer than two of its
+ * bucket's periods (and at least 10 s). Ordinary spacing, such as the
+ * account summary's one call per 5 s, doesn't count.
+ */
 export function rateLimitHealth(now = Date.now()) {
   const snap = rateLimitSnapshot(now);
   if (snap.some((b) => b.last429At && now - b.last429At < 5 * 60_000)) {
     return "throttled" as const;
   }
-  if (snap.some((b) => b.queued > 1 || (b.remaining === 0 && b.resetInMs > 0))) {
+  if (snap.some((b) => b.oldestWaitMs > Math.max(10_000, 2 * b.periodSec * 1000))) {
     return "busy" as const;
   }
   return "healthy" as const;
