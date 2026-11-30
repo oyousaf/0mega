@@ -102,6 +102,7 @@ function eu(symbol: string, name: string, isin: string, exchange: ExchangeMeta, 
 export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   /* ---------- United States ---------- */
   us("NVDA", "NVIDIA", "US67066G1040", NASDAQ),
+  us("MSFT", "Microsoft", "US5949181045", NASDAQ),
   us("AAPL", "Apple", "US0378331005", NASDAQ),
   us("GOOGL", "Alphabet (Class A)", "US02079K3059", NASDAQ),
   us("META", "Meta Platforms", "US30303M1027", NASDAQ),
@@ -110,6 +111,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("TSM", "Taiwan Semiconductor (ADR)", "US8740391003", NYSE),
   us("QCOM", "Qualcomm", "US7475251036", NASDAQ),
   us("TXN", "Texas Instruments", "US8825081040", NASDAQ),
+  us("ADI", "Analog Devices", "US0326541051", NASDAQ),
+  us("MU", "Micron Technology", "US5951121038", NASDAQ),
   // Credit Karma earns referral fees on loans and credit cards.
   us("INTU", "Intuit", "US4612021034", NASDAQ, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("ADBE", "Adobe", "US00724F1012", NASDAQ),
@@ -126,6 +129,9 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   us("ABBV", "AbbVie", "US00287Y1091", NYSE),
   us("TMO", "Thermo Fisher Scientific", "US8835561023", NYSE),
   us("ISRG", "Intuitive Surgical", "US46120E6023", NASDAQ),
+  us("DHR", "Danaher", "US2358511028", NYSE),
+  us("MDT", "Medtronic", "IE00BTN1Y115", NYSE),
+  us("REGN", "Regeneron Pharmaceuticals", "US75886F1075", NASDAQ),
   // Card networks that carry interest-bearing credit.
   us("V", "Visa", "US92826C8394", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
   us("MA", "Mastercard", "US57636Q1040", NYSE, { enabled: false, disabledReason: "BUSINESS_ACTIVITY" }),
@@ -172,6 +178,8 @@ export const HALAAL_WHITELIST: readonly WhitelistEntry[] = [
   eu("SU", "Schneider Electric", "FR0000121972", PAR),
   eu("OR", "L'Oréal", "FR0000120321", PAR),
   eu("RMS", "Hermès International", "FR0000052292", PAR),
+  eu("SAN", "Sanofi", "FR0000120578", PAR),
+  eu("AI", "Air Liquide", "FR0000120073", PAR),
   eu("NOVN", "Novartis", "CH0012005267", SIX),
   eu("ROG", "Roche Holding", "CH0012032048", SIX),
   eu("ABBN", "ABB", "CH0012221716", SIX),
