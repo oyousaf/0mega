@@ -47,7 +47,9 @@ declare global {
 function invalidateAccount() {
   if (globalThis.__OMEGA_T212_ACCOUNT__) globalThis.__OMEGA_T212_ACCOUNT__.at = 0;
 }
-const FILL_TIMEOUT_MS = 20_000;
+// Practice-mode fills can take well over 20 s (SGE sat unfilled for 20 s on
+// 30 November and was cancelled); live fills are usually near-instant.
+const FILL_TIMEOUT_MS = 90_000;
 const TERMINAL_FAIL = new Set(["CANCELLED", "REJECTED"]);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
