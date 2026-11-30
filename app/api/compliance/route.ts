@@ -4,6 +4,7 @@ import {
   REGIONS,
   SCREENING,
 } from "@/lib/compliance/halaalWhitelist";
+import { latestScreen } from "@/lib/compliance/screening";
 import { purificationSummary } from "@/lib/compliance/purification";
 import { guardActivity } from "@/lib/execution/guardrails";
 import { resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
@@ -25,11 +26,23 @@ export async function GET() {
   });
 
   const guard = guardActivity();
+  const screen = await latestScreen();
 
   return NextResponse.json({
     screening: {
       ...SCREENING,
       overdue: Date.now() > new Date(SCREENING.reviewDue).getTime(),
+    },
+    ratioScreen: screen && {
+      ranAt: screen.ranAt,
+      etfHoldingsAsOf: screen.etfHoldingsAsOf,
+      pass: screen.lines.filter((l) => l.status === "pass").length,
+      near: screen.lines.filter((l) => l.status === "near").map((l) => ({ symbol: l.symbol, flags: l.flags })),
+      fail: screen.lines
+        .filter((l) => l.status === "fail")
+        .map((l) => ({ symbol: l.symbol, enabled: l.enabled, flags: l.flags })),
+      noData: screen.lines.filter((l) => l.status === "nodata").map((l) => l.symbol),
+      alerts: screen.alerts,
     },
     whitelist: {
       total: HALAAL_WHITELIST.length,

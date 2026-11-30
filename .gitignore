@@ -42,3 +42,7 @@ next-env.d.ts
 
 # runtime data (broker metadata cache, purification CSV, history cache)
 /data/
+
+# halaal ratio screen
+/scripts/screen/.venv/
+__pycache__/

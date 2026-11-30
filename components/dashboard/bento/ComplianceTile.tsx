@@ -31,6 +31,45 @@ function reasonLabel(raw: string) {
   return key.replace(/_/g, " ").toLowerCase();
 }
 
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** Latest AAOIFI ratio screen: what fails, what is close to a limit */
+function RatioScreen({ screen }: { screen: CompliancePayload["ratioScreen"] }) {
+  if (!screen) {
+    return <p className="text-xs text-muted">No ratio screen yet. Run <code className="font-mono">npm run screen</code>.</p>;
+  }
+  return (
+    <div className="space-y-1.5 rounded-xl border border-line p-3 text-xs" aria-label="AAOIFI ratio screen">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="font-medium text-fg">Ratio screen · {day(screen.ranAt)}</span>
+        <span className="font-mono tabular-nums text-muted">
+          <span className="text-up">{screen.pass} pass</span>
+          {" · "}
+          <span className={screen.near.length ? "text-warn" : undefined}>{screen.near.length} near</span>
+          {" · "}
+          <span className={screen.fail.length ? "text-down" : undefined}>{screen.fail.length} fail</span>
+        </span>
+      </p>
+      {screen.alerts.map((a) => (
+        <p key={a} className="flex items-start gap-1.5 text-down">
+          <FiAlertTriangle aria-hidden className="mt-0.5 shrink-0" /> {a}
+        </p>
+      ))}
+      {screen.fail.map((f) => (
+        <p key={f.symbol} className="text-muted">
+          <span className="text-fg">{f.symbol}</span> {f.flags.join(", ")} · {f.enabled ? <span className="text-down">still enabled</span> : "sell-only"}
+        </p>
+      ))}
+      {screen.near.length > 0 && (
+        <p className="text-muted">
+          Near a limit: {screen.near.map((n) => `${n.symbol} (${n.flags.join(", ")})`).join(" · ")}
+        </p>
+      )}
+      {screen.noData.length > 0 && <p className="text-muted">No data: {screen.noData.join(", ")}</p>}
+    </div>
+  );
+}
+
 export default function ComplianceTile({ index, className = "lg:col-span-7" }: { index: number; className?: string }) {
   const { data, error } = usePolling<CompliancePayload>("/api/compliance", 60_000);
 
@@ -42,7 +81,7 @@ export default function ComplianceTile({ index, className = "lg:col-span-7" }: {
     );
   }
 
-  const { screening, whitelist, guard, purification } = data;
+  const { screening, ratioScreen, whitelist, guard, purification } = data;
   const unresolvedCount = whitelist.regions.reduce((n, r) => n + r.unresolved.length, 0);
 
   return (
@@ -104,6 +143,8 @@ export default function ComplianceTile({ index, className = "lg:col-span-7" }: {
               {!whitelist.resolverReady && " Broker instrument map not loaded."}
             </span>
           </p>
+
+          <RatioScreen screen={ratioScreen} />
 
           {guard.recent.length > 0 && (
             <ul className="space-y-1 text-xs" aria-label="Recently blocked orders">

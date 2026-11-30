@@ -38,6 +38,16 @@ export type CompliancePayload = {
     reviewDue: string;
     overdue: boolean;
   };
+  /** Latest quarterly AAOIFI ratio screen (npm run screen); null until one has run */
+  ratioScreen: {
+    ranAt: string;
+    etfHoldingsAsOf: string | null;
+    pass: number;
+    near: { symbol: string; flags: string[] }[];
+    fail: { symbol: string; enabled: boolean; flags: string[] }[];
+    noData: string[];
+    alerts: string[];
+  } | null;
   whitelist: {
     total: number;
     enabled: number;

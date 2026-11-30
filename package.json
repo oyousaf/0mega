@@ -10,7 +10,8 @@
     "db:migrate": "ts-node scripts/migrate-db.ts",
     "vapid": "ts-node scripts/generate-vapid.ts",
     "backtest": "tsx --env-file-if-exists=.env scripts/backtest.ts",
-    "research": "tsx --env-file-if-exists=.env scripts/research.ts"
+    "research": "tsx --env-file-if-exists=.env scripts/research.ts",
+    "screen": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/screen.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
