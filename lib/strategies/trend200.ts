@@ -298,8 +298,8 @@ export async function lastRuns(id: LegId, limit = 5) {
 /**
  * One leg's daily rebalance: sell holdings that closed below their
  * average, buy instruments that closed above it and aren't held. At most
- * once per local date (strategy_runs primary key); a failed run is retried
- * up to three times, which is safe because held instruments are never
+ * once per local date (strategy_runs primary key); a failed run is retried,
+ * at least 5 minutes apart and up to six times, which is safe because held instruments are never
  * bought twice and exits only sell what is held.
  */
 export async function runTrendDay(id: LegId, opts: { force?: boolean } = {}) {
@@ -309,7 +309,8 @@ export async function runTrendDay(id: LegId, opts: { force?: boolean } = {}) {
     `INSERT INTO strategy_runs (strategy, run_date) VALUES ($1, $2)
      ON CONFLICT (strategy, run_date) DO UPDATE
        SET started_at = now(), status = 'running', attempts = strategy_runs.attempts + 1
-       WHERE strategy_runs.status = 'failed' AND strategy_runs.attempts < 3
+       WHERE strategy_runs.status = 'failed' AND strategy_runs.attempts < 6
+         AND strategy_runs.finished_at < now() - interval '5 minutes'
      RETURNING run_date`,
     [id, date],
   );

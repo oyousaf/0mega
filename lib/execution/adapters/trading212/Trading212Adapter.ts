@@ -35,6 +35,18 @@ import {
  */
 
 const FILL_POLL_MS = 1_000;
+const ACCOUNT_TTL_MS = 10_000;
+
+declare global {
+  var __OMEGA_T212_ACCOUNT__:
+    | { at: number; value: AccountSnapshot | null; inflight: Promise<AccountSnapshot> | null }
+    | undefined;
+}
+
+/** Forget the cached account summary (after an order changes cash) */
+function invalidateAccount() {
+  if (globalThis.__OMEGA_T212_ACCOUNT__) globalThis.__OMEGA_T212_ACCOUNT__.at = 0;
+}
 const FILL_TIMEOUT_MS = 20_000;
 const TERMINAL_FAIL = new Set(["CANCELLED", "REJECTED"]);
 
@@ -91,7 +103,28 @@ export class Trading212Adapter implements ExecutionAdapter {
     return { available: true, sessionOpen: isScheduleOpen(inst.workingScheduleId) };
   }
 
+  /**
+   * The account summary is limited to one call per 5 s. Concurrent callers
+   * (sizing, the cash guardrail, dashboard polls) share one in-flight
+   * request and a short-lived copy; placing an order drops the copy so the
+   * next cash check sees the spend.
+   */
   async getAccount(): Promise<AccountSnapshot> {
+    const cache = (globalThis.__OMEGA_T212_ACCOUNT__ ??= { at: 0, value: null, inflight: null });
+    if (cache.value && Date.now() - cache.at < ACCOUNT_TTL_MS) return cache.value;
+    cache.inflight ??= this.fetchAccount()
+      .then((value) => {
+        cache.value = value;
+        cache.at = Date.now();
+        return value;
+      })
+      .finally(() => {
+        cache.inflight = null;
+      });
+    return cache.inflight;
+  }
+
+  private async fetchAccount(): Promise<AccountSnapshot> {
     const s = await t212Request<T212AccountSummary>("/equity/account/summary");
     return {
       currency: s.currency,
@@ -169,6 +202,7 @@ export class Trading212Adapter implements ExecutionAdapter {
         method: "POST",
         body: { ticker: inst.ticker, quantity, extendedHours: false },
       });
+      invalidateAccount();
 
       return await this.awaitFill(String(placed.id), request);
     } catch (error) {

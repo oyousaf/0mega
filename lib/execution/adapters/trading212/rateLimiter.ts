@@ -59,7 +59,14 @@ export type BucketSnapshot = {
   last429At: number | null;
 };
 
-const buckets = new Map<string, Bucket>();
+// Shared through globalThis: Next.js loads this module separately for the
+// scheduler (instrumentation) and for API routes, and two independent
+// queues on one account were tripping Trading 212's limits (1 account
+// summary per 5 s) on the 30 November run.
+declare global {
+  var __OMEGA_T212_BUCKETS__: Map<string, Bucket> | undefined;
+}
+const buckets: Map<string, Bucket> = (globalThis.__OMEGA_T212_BUCKETS__ ??= new Map());
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -151,7 +158,9 @@ export class RateLimitedError extends Error {
 export function scheduleRequest(
   key: string,
   request: () => Promise<Response>,
-  maxRetries = 3,
+  // Each retry waits for the bucket to reset, so retrying costs time, not
+  // extra 429s.
+  maxRetries = 6,
 ): Promise<Response> {
   const b = getBucket(key);
   b.queued++;
