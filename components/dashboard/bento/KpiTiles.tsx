@@ -8,7 +8,9 @@ import type { TrendPayload } from "@/types/api";
 
 /** Today at a glance: is it trading, what's held, and how today's runs went */
 export function TodayTile({ index, className = "lg:col-span-4" }: { index: number; className?: string }) {
-  const engine = useDashboard(15_000)?.engine;
+  const dashboard = useDashboard(15_000);
+  const engine = dashboard?.engine;
+  const live = dashboard?.account?.live ?? null;
   const { data: trend } = usePolling<TrendPayload>("/api/strategy/trend", 60_000);
   const allowed = Boolean(engine?.tradingAllowed);
 
@@ -22,8 +24,17 @@ export function TodayTile({ index, className = "lg:col-span-4" }: { index: numbe
           hint={allowed ? "trades on schedule" : "no orders will be placed"}
         />
         <Stat label="Positions held" value={Number(engine?.openTrades ?? 0)} />
-        <Stat label="Bought today" value={Number(engine?.tradesToday ?? 0)} />
-        <Stat label="Sold today" value={Number(engine?.closedToday ?? 0)} />
+        <Stat
+          label="Trades today"
+          value={`${Number(engine?.tradesToday ?? 0)} bought`}
+          hint={`${Number(engine?.closedToday ?? 0)} sold`}
+        />
+        <Stat
+          label="Open P&L"
+          value={live ? gbp(live.unrealisedPl) : "—"}
+          tone={live ? (live.unrealisedPl > 0 ? "up" : live.unrealisedPl < 0 ? "down" : "default") : "default"}
+          hint={live ? `on £${live.invested.toLocaleString("en-GB", { maximumFractionDigits: 0 })} invested` : "live from broker"}
+        />
       </div>
 
       <div className="mt-5 border-t border-line pt-4">

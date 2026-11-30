@@ -61,6 +61,13 @@ export type DashboardPayload = {
 
   account?: {
     balance?: number;
+    live?: {
+      broker: string;
+      totalValue: number;
+      cash: number;
+      invested: number;
+      unrealisedPl: number;
+    } | null;
   };
 
   equityCurve?: {

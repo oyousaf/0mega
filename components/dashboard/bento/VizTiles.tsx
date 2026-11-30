@@ -67,6 +67,7 @@ export function EquityTile({ index, className = "lg:col-span-8" }: { index: numb
   );
 
   const balance = Number(dashboard?.account?.balance ?? 0);
+  const live = dashboard?.account?.live ?? null;
   const pnlToday = Number(dashboard?.engine?.pnlToday ?? 0);
   const weekly = Number(dashboard?.pnlSummary?.weekly ?? 0);
   const maxDd = points.reduce((m, p) => Math.min(m, p.drawdown), 0);
@@ -91,8 +92,13 @@ export function EquityTile({ index, className = "lg:col-span-8" }: { index: numb
       }
     >
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Balance" value={fmtPnL(balance)} tone="gold" />
-        <Stat label="Today" value={fmtPnL(pnlToday)} tone={pnlToday > 0 ? "up" : pnlToday < 0 ? "down" : "default"} />
+        <Stat
+          label="Account value"
+          value={fmtPnL(live ? live.totalValue : balance)}
+          tone="gold"
+          hint={live ? `live from broker · cash ${fmtPnL(live.cash)}` : "starting balance + closed trades"}
+        />
+        <Stat label="Realised today" value={fmtPnL(pnlToday)} tone={pnlToday > 0 ? "up" : pnlToday < 0 ? "down" : "default"} />
         <Stat label="7 days" value={fmtPnL(weekly)} tone={weekly > 0 ? "up" : weekly < 0 ? "down" : "default"} />
         <Stat label="Max drawdown" value={`${Math.abs(maxDd).toFixed(2)}%`} tone={maxDd < -2 ? "down" : "default"} />
       </div>

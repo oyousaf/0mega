@@ -4,6 +4,27 @@ import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { lineFeeBps } from "@/lib/market/tradingCosts";
 import { convert } from "@/lib/marketData/fx";
+import { primaryAdapter } from "@/lib/execution/router";
+
+/** The broker's own figures (Trading 212), in GBP; null for the simulator or on error */
+async function liveAccount() {
+  try {
+    const adapter = primaryAdapter();
+    if (adapter.capabilities.simulated) return null;
+    const a = await adapter.getAccount();
+    const toGbp = (v: number) => (a.currency === "GBP" ? v : convert(v, a.currency, "GBP"));
+    return {
+      broker: adapter.id,
+      totalValue: await toGbp(a.totalValue),
+      cash: await toGbp(a.cashAvailable),
+      invested: await toGbp(a.investedValue),
+      unrealisedPl: await toGbp(a.unrealisedPl),
+    };
+  } catch (err) {
+    console.warn("[DASHBOARD_LIVE_ACCOUNT_FAILED]", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
 
 /** Modelled fees (stamp duty, FX, crypto taker) on closed trades, in GBP */
 async function feesPaidGbp() {
@@ -218,10 +239,14 @@ export async function GET() {
        ACCOUNT BALANCE
     ---------------------------------- */
 
+    // Realised balance: starting balance plus closed-trade P&L (what the
+    // equity curve plots). The live value comes from the broker and also
+    // counts open positions at today's prices.
     const balance =
       equityCurve.length > 0
         ? Number(equityCurve[equityCurve.length - 1].equity)
         : RISK_CONFIG.initialEquity;
+    const live = await liveAccount();
 
     /* ----------------------------------
        RESPONSE
@@ -259,6 +284,7 @@ export async function GET() {
 
       account: {
         balance,
+        live,
       },
 
       equityCurve,
