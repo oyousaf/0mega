@@ -127,3 +127,27 @@ export function momentumTop(n: number, lookback = 252, skip = 21): Strategy {
     },
   };
 }
+
+/**
+ * Trend 200 with a buffer band against whipsaw: buy only on a close more
+ * than `bandPct` above the 200-day average, and once held, sell only on a
+ * close more than `bandPct` below it.
+ */
+export function trend200Band(bandPct: number): Strategy {
+  const b = bandPct / 100;
+  return {
+    id: `trend200_band${bandPct}`,
+    label: `trend 200 ±${bandPct}%`,
+    slots: (n) => n,
+    decide: ({ date, series, held }) => {
+      const out = new Set<string>();
+      for (const s of series) {
+        const avg = sma(s, date, 200);
+        const c = lastClose(s, date);
+        if (avg === null || c === null) continue;
+        if (held.has(s.symbol) ? c >= avg * (1 - b) : c > avg * (1 + b)) out.add(s.symbol);
+      }
+      return out;
+    },
+  };
+}
