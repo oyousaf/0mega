@@ -61,13 +61,13 @@ type Leg = {
 
 /* ---------- helpers ---------- */
 
-function localDate(ms: number, timeZone: string) {
+export function localDate(ms: number, timeZone: string) {
   const p = zonedParts(ms, timeZone);
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
 /** The most recent weekday strictly before `date` (YYYY-MM-DD) */
-function previousWeekday(date: string) {
+export function previousWeekday(date: string) {
   let ms = Date.parse(`${date}T12:00:00Z`) - 86_400_000;
   while ([0, 6].includes(new Date(ms).getUTCDay())) ms -= 86_400_000;
   return new Date(ms).toISOString().slice(0, 10);

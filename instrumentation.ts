@@ -11,6 +11,11 @@ export function register() {
     .then(({ startPurificationTracker }) => startPurificationTracker())
     .catch((error: unknown) => console.error("[PURIFICATION_STARTUP_FAILED]", error));
 
+  // Daily account value for the comparison against the Islamic index ETF.
+  void import("@/lib/benchmark/benchmark")
+    .then(({ startBenchmarkRecorder }) => startBenchmarkRecorder())
+    .catch((error: unknown) => console.error("[BENCHMARK_STARTUP_FAILED]", error));
+
   if (process.env.OMEGA_ENGINE_ENABLED?.toLowerCase() !== "true") return;
 
   // Daily Trend 200 on the US whitelist (OMEGA_DAILY_TREND=false to stop).
