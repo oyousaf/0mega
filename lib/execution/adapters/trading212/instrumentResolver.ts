@@ -111,7 +111,10 @@ function buildIndex(instruments: T212Instrument[], exchanges: T212Exchange[]) {
   const claimed = new Set<string>();
 
   for (const entry of HALAAL_WHITELIST) {
-    if (!entry.enabled) {
+    // Disabled equities still resolve so held positions can be sold
+    // (the guardrails block buys). Only crypto, which Trading 212 doesn't
+    // carry, is skipped.
+    if (!entry.enabled && entry.assetClass === "crypto") {
       unresolved.push({ symbol: entry.symbol, isin: entry.isin, reason: "DISABLED" });
       continue;
     }

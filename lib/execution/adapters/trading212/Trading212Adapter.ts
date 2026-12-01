@@ -37,15 +37,34 @@ import {
 const FILL_POLL_MS = 1_000;
 const ACCOUNT_TTL_MS = 10_000;
 
+const POSITIONS_TTL_MS = 5_000;
+
+type Cached<T> = { at: number; value: T | null; inflight: Promise<T> | null };
+
 declare global {
-  var __OMEGA_T212_ACCOUNT__:
-    | { at: number; value: AccountSnapshot | null; inflight: Promise<AccountSnapshot> | null }
-    | undefined;
+  var __OMEGA_T212_ACCOUNT__: Cached<AccountSnapshot> | undefined;
+  var __OMEGA_T212_POSITIONS__: Cached<BrokerPosition[]> | undefined;
 }
 
-/** Forget the cached account summary (after an order changes cash) */
+/** Forget cached account and positions (after an order changes them) */
 function invalidateAccount() {
   if (globalThis.__OMEGA_T212_ACCOUNT__) globalThis.__OMEGA_T212_ACCOUNT__.at = 0;
+  if (globalThis.__OMEGA_T212_POSITIONS__) globalThis.__OMEGA_T212_POSITIONS__.at = 0;
+}
+
+/** Share one in-flight request and a short-lived copy between callers */
+function cached<T>(cache: Cached<T>, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  if (cache.value && Date.now() - cache.at < ttlMs) return Promise.resolve(cache.value);
+  cache.inflight ??= load()
+    .then((value) => {
+      cache.value = value;
+      cache.at = Date.now();
+      return value;
+    })
+    .finally(() => {
+      cache.inflight = null;
+    });
+  return cache.inflight;
 }
 // Practice-mode fills can take well over 20 s (SGE sat unfilled for 20 s on
 // 30 November and was cancelled); live fills are usually near-instant.
@@ -111,19 +130,9 @@ export class Trading212Adapter implements ExecutionAdapter {
    * request and a short-lived copy; placing an order drops the copy so the
    * next cash check sees the spend.
    */
-  async getAccount(): Promise<AccountSnapshot> {
+  getAccount(): Promise<AccountSnapshot> {
     const cache = (globalThis.__OMEGA_T212_ACCOUNT__ ??= { at: 0, value: null, inflight: null });
-    if (cache.value && Date.now() - cache.at < ACCOUNT_TTL_MS) return cache.value;
-    cache.inflight ??= this.fetchAccount()
-      .then((value) => {
-        cache.value = value;
-        cache.at = Date.now();
-        return value;
-      })
-      .finally(() => {
-        cache.inflight = null;
-      });
-    return cache.inflight;
+    return cached(cache, ACCOUNT_TTL_MS, () => this.fetchAccount());
   }
 
   private async fetchAccount(): Promise<AccountSnapshot> {
@@ -138,10 +147,14 @@ export class Trading212Adapter implements ExecutionAdapter {
     };
   }
 
-  async getPositions(): Promise<BrokerPosition[]> {
-    await ensureInstrumentsLoaded();
-    const rows = await t212Request<T212Position[]>("/equity/positions");
-    return (rows ?? []).map(toPosition);
+  /** All positions; cached for 5 s because dashboard tiles poll it */
+  getPositions(): Promise<BrokerPosition[]> {
+    const cache = (globalThis.__OMEGA_T212_POSITIONS__ ??= { at: 0, value: null, inflight: null });
+    return cached(cache, POSITIONS_TTL_MS, async () => {
+      await ensureInstrumentsLoaded();
+      const rows = await t212Request<T212Position[]>("/equity/positions");
+      return (rows ?? []).map(toPosition);
+    });
   }
 
   async getPosition(symbol: string): Promise<BrokerPosition | null> {

@@ -4,6 +4,24 @@ import { RISK_CONFIG } from "@/lib/trading/config/riskConfig";
 import { getWhitelistEntry } from "@/lib/compliance/halaalWhitelist";
 import { getQuote } from "@/lib/marketData/quotes";
 import { convert } from "@/lib/marketData/fx";
+import { primaryAdapter } from "@/lib/execution/router";
+import type { BrokerPosition } from "@/lib/execution/types";
+
+/**
+ * The broker's own positions: one call marks every line it holds, in the
+ * line's currency, with P&L already in GBP. Polling a quote feed per
+ * symbol tripped Finnhub's 60-a-minute limit once 30 lines were held.
+ */
+async function brokerPositions(): Promise<Map<string, BrokerPosition>> {
+  try {
+    const adapter = primaryAdapter();
+    if (adapter.capabilities.simulated) return new Map();
+    return new Map((await adapter.getPositions()).map((p) => [p.symbol, p]));
+  } catch (err) {
+    console.warn("[OPEN_TRADES_BROKER_MARKS_FAILED]", err instanceof Error ? err.message : err);
+    return new Map();
+  }
+}
 
 /* ---------------------------------------------
    CONFIG (aligned with trading engine)
@@ -97,15 +115,23 @@ export async function GET() {
       ORDER BY opened_at DESC
     `);
 
+    const broker = await brokerPositions();
+
     const positions = await Promise.all(
       rows.map(async (t) => {
         const entry = Number(t.entry_price);
         const qty = Number(t.qty);
+        const held = broker.get(t.symbol);
 
-        const mark = await getMarkPrice(t.symbol);
-
-        const unrealised =
-          mark != null ? await calculatePnL(t.symbol, t.side, entry, mark, qty) : null;
+        let mark: number | null;
+        let unrealised: number | null;
+        if (held && held.qty > 0 && held.currentPrice > 0) {
+          mark = held.currentPrice;
+          unrealised = held.unrealisedPl * (qty / held.qty);
+        } else {
+          mark = await getMarkPrice(t.symbol);
+          unrealised = mark != null ? await calculatePnL(t.symbol, t.side, entry, mark, qty) : null;
+        }
 
         return {
           trade_id: Number(t.trade_id),
