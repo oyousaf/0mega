@@ -68,17 +68,21 @@ export default function OpenTradesWidget() {
                     </div>
                   </div>
 
-                  <div>
-                    <div className="opacity-50">SL</div>
+                  <div title="Trend 200 has no fixed stop or target: it sells when the price closes below its 200-day average">
+                    <div className="opacity-50">Exit below</div>
                     <div className="font-semibold">
-                      {t.sl != null ? fmtPrice(t.sl, t.symbol) : "—"}
+                      {t.exit_level != null ? fmtPrice(t.exit_level, t.symbol) : t.sl != null ? fmtPrice(t.sl, t.symbol) : "—"}
                     </div>
                   </div>
 
                   <div>
-                    <div className="opacity-50">TP</div>
-                    <div className="font-semibold">
-                      {t.tp1 != null ? fmtPrice(t.tp1, t.symbol) : "—"}
+                    <div className="opacity-50">Cushion</div>
+                    <div
+                      className={`font-semibold ${
+                        t.cushion_pct == null ? "" : t.cushion_pct < 2 ? "text-warn" : "text-green-400"
+                      }`}
+                    >
+                      {t.cushion_pct != null ? `${t.cushion_pct >= 0 ? "+" : "−"}${Math.abs(t.cushion_pct).toFixed(1)}%` : "—"}
                     </div>
                   </div>
                 </div>

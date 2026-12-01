@@ -13,6 +13,10 @@ export type OpenTrade = {
   rr: number | null;
   mark_price?: number | null;
   unrealised_pl?: number | null;
+  /** Trend 200 exit: sold on a close below this 200-day average */
+  exit_level?: number | null;
+  /** How far the price is above the exit level, in % */
+  cushion_pct?: number | null;
 };
 
 /* ---------------------------------------

@@ -6,6 +6,20 @@ import { getQuote } from "@/lib/marketData/quotes";
 import { convert } from "@/lib/marketData/fx";
 import { primaryAdapter } from "@/lib/execution/router";
 import type { BrokerPosition } from "@/lib/execution/types";
+import { computeTrendState, LEGS, type TrendRow } from "@/lib/strategies/trend200";
+
+/** Trend 200 exit levels: each line is sold when it closes below its 200-day average */
+async function exitLevels(): Promise<Map<string, TrendRow>> {
+  const out = new Map<string, TrendRow>();
+  for (const leg of LEGS) {
+    try {
+      for (const r of (await computeTrendState(leg.id)).rows) out.set(r.symbol, r);
+    } catch (err) {
+      console.warn("[OPEN_TRADES_EXIT_LEVELS_FAILED]", leg.id, err instanceof Error ? err.message : err);
+    }
+  }
+  return out;
+}
 
 /**
  * The broker's own positions: one call marks every line it holds, in the
@@ -115,7 +129,7 @@ export async function GET() {
       ORDER BY opened_at DESC
     `);
 
-    const broker = await brokerPositions();
+    const [broker, levels] = await Promise.all([brokerPositions(), exitLevels()]);
 
     const positions = await Promise.all(
       rows.map(async (t) => {
@@ -145,6 +159,13 @@ export async function GET() {
           rr: t.rr != null ? Number(t.rr) : null,
           mark_price: mark,
           unrealised_pl: unrealised,
+          // The stop for Trend 200: a close below this sells the line.
+          exit_level: levels.get(t.symbol)?.sma200 ?? null,
+          cushion_pct: (() => {
+            const sma = levels.get(t.symbol)?.sma200;
+            const px = mark ?? levels.get(t.symbol)?.close;
+            return sma && px ? (px / sma - 1) * 100 : null;
+          })(),
         };
       }),
     );
