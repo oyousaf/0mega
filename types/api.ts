@@ -164,6 +164,7 @@ export type TrendLeg = {
   nextRunAt: number | null;
   universe: number;
   totalSlots: number;
+  bandPct?: number;
   asOf: string;
   missing: string[];
   rows: {
@@ -172,6 +173,8 @@ export type TrendLeg = {
     sma200: number;
     distancePct: number;
     above: boolean;
+    buyLevel: number;
+    sellLevel: number;
     asOf: string;
     currency: string;
     held: boolean;

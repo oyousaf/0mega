@@ -68,7 +68,7 @@ export default function OpenTradesWidget() {
                     </div>
                   </div>
 
-                  <div title="Trend 200 has no fixed stop or target: it sells when the price closes below its 200-day average">
+                  <div title="Trend 200 has no fixed stop or target: it sells when the price closes below its 200-day average less the buffer band">
                     <div className="opacity-50">Exit below</div>
                     <div className="font-semibold">
                       {t.exit_level != null ? fmtPrice(t.exit_level, t.symbol) : t.sl != null ? fmtPrice(t.sl, t.symbol) : "—"}

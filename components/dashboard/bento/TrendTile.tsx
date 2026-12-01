@@ -72,7 +72,14 @@ export default function TrendTile({ index, className = "" }: { index: number; cl
   const rows = data.legs
     .flatMap((leg) => leg.rows.map((r) => ({ ...r, market: MARKET_TAG[leg.id] ?? leg.label })))
     .sort((a, b) => b.distancePct - a.distancePct);
-  const above = rows.filter((r) => r.above).length;
+  const band = data.legs[0].bandPct ?? 0;
+  const buySignals = rows.filter((r) => r.close > r.buyLevel).length;
+  const zone = (r: (typeof rows)[number]) => (r.close > r.buyLevel ? "buy" : r.close < r.sellLevel ? "sell" : "band");
+  const ZONE = {
+    buy: { bar: "left-1/2 bg-up/70", text: "text-up", sr: "above the buy line" },
+    band: { bar: "bg-warn/70", text: "text-warn", sr: "inside the buffer band" },
+    sell: { bar: "right-1/2 bg-down/70", text: "text-down", sr: "below the sell line" },
+  } as const;
   const held = rows.filter((r) => r.held).length;
   const missing = data.legs.flatMap((l) => l.missing);
   const asOf = data.legs.map((l) => l.asOf).filter(Boolean).sort().at(-1) ?? "—";
@@ -82,12 +89,14 @@ export default function TrendTile({ index, className = "" }: { index: number; cl
   return (
     <Tile {...frame}>
       <p className="mb-4 max-w-3xl text-xs text-muted">
-        Holds each line while it closes above its 200-day average and sells when it closes below. Each market is
-        checked once a day just after it opens; every position is about 1/{slots} of the account.
+        Buys a line on a close more than {band}% above its 200-day average and sells it on a close more than {band}%
+        below. In between (amber) it holds what it has and buys nothing, which stops stocks that hug the line being
+        bought and sold every few days. Each market is checked once a day just after it opens; every position is about
+        1/{slots} of the account.
       </p>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Above 200-day" value={`${above}/${rows.length}`} tone="gold" />
+        <Stat label="Buy signals" value={`${buySignals}/${rows.length}`} tone="gold" hint={`more than ${band}% above`} />
         <Stat label="Held" value={held} />
         <Stat
           label="Closes as of"
@@ -118,16 +127,20 @@ export default function TrendTile({ index, className = "" }: { index: number; cl
                 {r.market}
               </span>
               <span className="relative h-2 flex-1 rounded-full bg-white/5" aria-hidden>
+                <span
+                  className="absolute inset-y-0 rounded-full bg-white/8"
+                  style={{ left: `${50 - (band / maxAbs) * 50}%`, width: `${(band / maxAbs) * 100}%` }}
+                />
                 <span className="absolute inset-y-0 left-1/2 w-px bg-fg/30" />
                 <span
-                  className={`absolute inset-y-0 rounded-full ${r.above ? "left-1/2 bg-up/70" : "right-1/2 bg-down/70"}`}
+                  className={`absolute inset-y-0 rounded-full ${zone(r) === "band" ? (r.above ? "left-1/2" : "right-1/2") : ""} ${ZONE[zone(r)].bar}`}
                   style={{ width: `${width}%` }}
                 />
               </span>
-              <span className={`w-16 text-right font-mono tabular-nums ${r.above ? "text-up" : "text-down"}`}>
+              <span className={`w-16 text-right font-mono tabular-nums ${ZONE[zone(r)].text}`}>
                 {r.distancePct >= 0 ? "+" : ""}
                 {r.distancePct.toFixed(1)}%
-                <span className="sr-only">{r.above ? " above" : " below"} average</span>
+                <span className="sr-only"> from the average, {ZONE[zone(r)].sr}</span>
               </span>
             </li>
           );

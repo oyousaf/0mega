@@ -38,9 +38,24 @@ export type TrendRow = {
   sma200: number;
   distancePct: number;
   above: boolean;
+  /** Buy only on a close above this (200-day average + band) */
+  buyLevel: number;
+  /** Once held, sell only on a close below this (200-day average − band) */
+  sellLevel: number;
   asOf: string;
   currency: string;
 };
+
+/**
+ * Buffer band around the 200-day average, in percent (OMEGA_TREND_BAND_PCT,
+ * default 2). Stocks hugging the line were bought and sold every few days;
+ * in the 2019–2026 backtest a ±2% band cut those whipsaws from 533 to 91
+ * and lifted the return (npm run trend-buffer). 0 restores the plain rule.
+ */
+export function trendBandPct() {
+  const n = Number(process.env.OMEGA_TREND_BAND_PCT ?? 2);
+  return Number.isFinite(n) && n >= 0 && n < 20 ? n : 2;
+}
 
 export type TrendState = { asOf: string; rows: TrendRow[]; computedAt: number; missing: string[] };
 
@@ -247,6 +262,8 @@ export async function computeTrendState(id: LegId, force = false): Promise<Trend
       sma200,
       distancePct: (last.close / sma200 - 1) * 100,
       above: last.close > sma200,
+      buyLevel: sma200 * (1 + trendBandPct() / 100),
+      sellLevel: sma200 * (1 - trendBandPct() / 100),
       asOf: last.date,
       currency: e.exchange.currency,
     });
@@ -354,7 +371,8 @@ export async function runTrendDay(id: LegId, opts: { force?: boolean } = {}) {
     for (const pos of await heldPositions(id)) {
       const row = bySymbol.get(pos.symbol);
       const inUniverse = universe.has(pos.symbol);
-      if (inUniverse && (!row || row.above)) continue; // above, or no fresh data: hold
+      // Hold until a close below the lower band (or while there's no fresh data).
+      if (inUniverse && (!row || row.close >= row.sellLevel)) continue;
       const entry = universe.get(pos.symbol);
       const price = entry ? await leg.referencePrice(entry, row?.close ?? Number(pos.entry_price)) : Number(pos.entry_price);
       const res = await closeTrade(Number(pos.id), inUniverse ? "TREND_EXIT" : "DIVEST", price);
@@ -369,7 +387,7 @@ export async function runTrendDay(id: LegId, opts: { force?: boolean } = {}) {
     const slotGbp = accountGbp / Math.max(1, totalSlots());
 
     for (const row of fresh) {
-      if (!row.above || stillHeld.has(row.symbol)) continue;
+      if (row.close <= row.buyLevel || stillHeld.has(row.symbol)) continue;
       const entry = universe.get(row.symbol);
       if (!entry) continue;
       const price = await leg.referencePrice(entry, row.close);
@@ -519,5 +537,6 @@ export function legStatus(id: LegId) {
     nextRunAt: nextRunAt(id),
     universe: leg.universe().length,
     totalSlots: totalSlots(),
+    bandPct: trendBandPct(),
   };
 }

@@ -8,7 +8,7 @@ import { primaryAdapter } from "@/lib/execution/router";
 import type { BrokerPosition } from "@/lib/execution/types";
 import { computeTrendState, LEGS, type TrendRow } from "@/lib/strategies/trend200";
 
-/** Trend 200 exit levels: each line is sold when it closes below its 200-day average */
+/** Trend 200 exit levels: each line is sold on a close below its lower band */
 async function exitLevels(): Promise<Map<string, TrendRow>> {
   const out = new Map<string, TrendRow>();
   for (const leg of LEGS) {
@@ -159,12 +159,13 @@ export async function GET() {
           rr: t.rr != null ? Number(t.rr) : null,
           mark_price: mark,
           unrealised_pl: unrealised,
-          // The stop for Trend 200: a close below this sells the line.
-          exit_level: levels.get(t.symbol)?.sma200 ?? null,
+          // The stop for Trend 200: a close below this (the 200-day
+          // average less the buffer band) sells the line.
+          exit_level: levels.get(t.symbol)?.sellLevel ?? null,
           cushion_pct: (() => {
-            const sma = levels.get(t.symbol)?.sma200;
+            const level = levels.get(t.symbol)?.sellLevel;
             const px = mark ?? levels.get(t.symbol)?.close;
-            return sma && px ? (px / sma - 1) * 100 : null;
+            return level && px ? (px / level - 1) * 100 : null;
           })(),
         };
       }),

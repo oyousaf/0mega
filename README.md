@@ -69,13 +69,17 @@ requests stay local.
 ## 📈 What the engine trades
 
 **Current mode (from 30 November 2026): Trend 200, daily, US whitelist.**
-Every enabled US stock on the halaal whitelist is held while its last close
-is above its 200-day average and sold when it closes below
-(`lib/strategies/trend200.ts`). It runs once per New York trading day at
+Every enabled US stock on the halaal whitelist is bought on a close more
+than 2% above its 200-day average and sold on a close more than 2% below
+it (`lib/strategies/trend200.ts`; `OMEGA_TREND_BAND_PCT`, 0 for the plain
+rule). The band stops stocks that hug the line being bought and sold every
+few days: in `npm run trend-buffer` it cut whipsaws from 533 to 91 since
+2019 and beat both the plain rule and holding the SPUS and HLAL Shariah
+funds in every window tested. It runs once per New York trading day at
 09:40 (14:40 UK in winter) through Trading 212, each position sized at
 account value / universe size, with no stops and no leverage. Runs are
-logged in `strategy_runs` (one per day, failed runs retried up to three
-times). `OMEGA_DAILY_TREND=false` stops it.
+logged in `strategy_runs` (one per day, failed runs retried at least
+5 minutes apart, up to six times). `OMEGA_DAILY_TREND=false` stops it.
 
 A second leg runs the same rule on 18 London and European lines (UK
 stocks, SGLN gold, Xetra, Euronext Paris/Amsterdam and SIX) at 08:10 UK,
@@ -85,7 +89,7 @@ topped up at 22:30 UK each weekday (one call per line that's behind), and
 calls are counted against a hard daily budget (`EODHD_DAILY_CALLS`). This
 leg has not been backtested (a year of data isn't enough).
 `OMEGA_DAILY_TREND_EU=false` stops it. Both legs share the account: each
-position is account value / 49. UK share purchases are booked with 0.5%
+position is account value / the number of enabled lines. UK share purchases are booked with 0.5%
 stamp duty; EUR and CHF lines with 0.15% FX each way.
 
 The 5-minute strategy described below no longer opens trades
