@@ -284,8 +284,9 @@ export function resolveTicker(ticker: string): ResolvedInstrument | null {
 /**
  * Regular-session state from Trading 212's working schedule, which covers
  * exchange holidays and half days. null when the schedule is unknown.
- * Pre-market, after-hours and overnight count as closed: orders only go in
- * during the regular session.
+ * Pre-market (from 21:00 ET the evening before, since 6 Dec 2026),
+ * after-hours and overnight count as closed: only OPEN and BREAK_END
+ * events open the gate, so orders only go in during the regular session.
  */
 export function isScheduleOpen(workingScheduleId: number, now = Date.now()): boolean | null {
   const events = state().schedules.get(workingScheduleId);
