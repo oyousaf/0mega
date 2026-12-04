@@ -179,3 +179,13 @@ export function getAllSessions(now = Date.now()): SessionStatus[] {
 export function isSessionOpen(id: SessionId, now = Date.now()) {
   return getSessionStatus(id, now).open;
 }
+
+/**
+ * Open only when the clock and the broker both agree. The broker's schedule
+ * can close a session the clock thinks is open (holidays, half days), but
+ * can never open one outside the regular window. null means the broker
+ * doesn't know, which leaves the clock to decide.
+ */
+export function bothSayOpen(brokerOpen: boolean | null, id: SessionId, now = Date.now()) {
+  return brokerOpen !== false && isSessionOpen(id, now);
+}

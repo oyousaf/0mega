@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import { HALAAL_WHITELIST, type WhitelistEntry } from "@/lib/compliance/halaalWhitelist";
-import { zonedParts, zonedTimeToUtc, isSessionOpen, type SessionId } from "@/lib/market/sessions";
+import { zonedParts, zonedTimeToUtc, bothSayOpen, type SessionId } from "@/lib/market/sessions";
 import { primaryAdapter } from "@/lib/execution/router";
 import { resolveSymbol, resolverStatus } from "@/lib/execution/adapters/trading212/instrumentResolver";
 import { convert } from "@/lib/marketData/fx";
@@ -288,7 +288,7 @@ async function heldPositions(id: LegId) {
 }
 
 function marketOpenNow(leg: Leg) {
-  return primaryAdapter().instrumentStatus(leg.probe).sessionOpen ?? isSessionOpen(leg.session);
+  return bothSayOpen(primaryAdapter().instrumentStatus(leg.probe).sessionOpen, leg.session);
 }
 
 export function nextRunAt(id: LegId, now = Date.now()) {

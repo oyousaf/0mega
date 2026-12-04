@@ -287,10 +287,15 @@ export function resolveTicker(ticker: string): ResolvedInstrument | null {
  * Pre-market (from 21:00 ET the evening before, since 6 Dec 2026),
  * after-hours and overnight count as closed: only OPEN and BREAK_END
  * events open the gate, so orders only go in during the regular session.
+ *
+ * null as well once `now` is past the last loaded event: a schedule that
+ * has run out (refreshes failing, an old disk cache) says nothing about
+ * now, and its final OPEN must not hold the gate open indefinitely.
  */
 export function isScheduleOpen(workingScheduleId: number, now = Date.now()): boolean | null {
   const events = state().schedules.get(workingScheduleId);
   if (!events?.length) return null;
+  if (now >= events[events.length - 1].at) return null;
 
   let last: { at: number; type: string } | null = null;
   for (const e of events) {

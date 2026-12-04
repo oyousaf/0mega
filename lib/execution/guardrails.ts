@@ -2,7 +2,7 @@ import {
   getWhitelistEntry,
   type WhitelistEntry,
 } from "@/lib/compliance/halaalWhitelist";
-import { isSessionOpen } from "@/lib/market/sessions";
+import { bothSayOpen, isSessionOpen } from "@/lib/market/sessions";
 import { convert } from "@/lib/marketData/fx";
 import { resolveSymbol } from "@/lib/execution/adapters/trading212/instrumentResolver";
 import type {
@@ -18,7 +18,7 @@ import type {
  *   1. Whitelist        on halaalWhitelist.ts and enabled
  *   2. No leverage      leverage undefined or 1, adapter reports no leverage
  *   3. Asset support    adapter supports the asset class
- *   4. Session          regular session open (T212 schedule, else clock)
+ *   4. Session          regular session open (clock and T212 schedule agree)
  *   5. BUY cash         cost + buffer <= settled cash available to trade
  *   6. BUY size         stays under the broker's max open quantity
  *   7. SELL holdings    qty <= long holdings minus pending sells
@@ -79,9 +79,8 @@ const pass: Check = { ok: true };
 const fail = (reason: string): Check => ({ ok: false, reason });
 
 function sessionOpenFor(entry: WhitelistEntry, adapter: ExecutionAdapter): boolean {
-  const clockOpen = isSessionOpen(entry.session);
-  if (adapter.capabilities.simulated) return clockOpen;
-  return adapter.instrumentStatus?.(entry.symbol).sessionOpen ?? clockOpen;
+  if (adapter.capabilities.simulated) return isSessionOpen(entry.session);
+  return bothSayOpen(adapter.instrumentStatus?.(entry.symbol).sessionOpen ?? null, entry.session);
 }
 
 export class GuardedAdapter implements ExecutionAdapter {
