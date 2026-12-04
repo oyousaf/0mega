@@ -12,6 +12,7 @@
     "backtest": "tsx --env-file-if-exists=.env scripts/backtest.ts",
     "research": "tsx --env-file-if-exists=.env scripts/research.ts",
     "trend-buffer": "tsx --env-file-if-exists=.env scripts/trend-buffer.ts",
+    "crypto-trend": "tsx --env-file-if-exists=.env scripts/crypto-trend.ts",
     "screen": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.production scripts/screen.ts"
   },
   "dependencies": {
